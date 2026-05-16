@@ -1,0 +1,50 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class ImportedChat extends Model
+{
+    protected $fillable = [
+        'uploaded_database_id',
+        'imported_student_id',
+        'external_chat_id',
+        'title',
+        'model_name',
+        'started_at',
+        'ended_at',
+        'total_seconds',
+        'total_student_interactions',
+        'question_messages_count',
+        'non_question_messages_count',
+        'total_student_tokens',
+        'total_tokens',
+        'evaluation_status',
+    ];
+
+    protected $casts = [
+        'started_at' => 'datetime',
+        'ended_at' => 'datetime',
+    ];
+
+    public function student()
+    {
+        return $this->belongsTo(ImportedStudent::class, 'imported_student_id');
+    }
+
+    public function messages()
+    {
+        return $this->hasMany(ImportedMessage::class, 'imported_chat_id');
+    }
+
+    public function exportedInteractions()
+    {
+        return $this->hasMany(ExportedInteraction::class, 'imported_chat_id');
+    }
+
+    public function evaluation()
+    {
+        return $this->hasOne(ChatEvaluation::class, 'imported_chat_id');
+    }
+}
