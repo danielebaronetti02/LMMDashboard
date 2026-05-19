@@ -10,6 +10,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use PDO;
+use PDOException;
 
 class WebuiImportService
 {
@@ -18,16 +19,124 @@ class WebuiImportService
         $path = Storage::path($uploadedDatabase->stored_path);
 
         if (! file_exists($path)) {
-            throw new \RuntimeException('File webui.db non trovato.');
+            throw new \RuntimeException('File non trovato.');
         }
 
-        $pdo = new PDO('sqlite:' . $path);
-        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        try {
+            $pdo = new PDO('sqlite:' . $path);
+            $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        } catch (PDOException) {
+            throw new \RuntimeException('Il file caricato non è un database SQLite valido.');
+        }
+
+        $this->validateCompatibility($pdo);
 
         DB::transaction(function () use ($pdo, $uploadedDatabase) {
             $this->clearPreviousImport($uploadedDatabase);
             $this->importStudentsAndChats($pdo, $uploadedDatabase);
         });
+    }
+
+    private function validateCompatibility(PDO $pdo): void
+    {
+        $requiredTables = [
+            'user',
+            'chat',
+        ];
+
+        foreach ($requiredTables as $table) {
+            if (! $this->tableExists($pdo, $table)) {
+                throw new \RuntimeException("Database non compatibile: tabella '{$table}' mancante.");
+            }
+        }
+
+        $this->assertColumnsExist($pdo, 'user', [
+            'id',
+            'name',
+            'email',
+            'role',
+        ]);
+
+        $this->assertColumnsExist($pdo, 'chat', [
+            'id',
+            'user_id',
+            'title',
+            'created_at',
+            'updated_at',
+            'chat',
+        ]);
+
+        $usersCount = (int) $pdo->query("
+            SELECT COUNT(*)
+            FROM user
+            WHERE role = 'user'
+        ")->fetchColumn();
+
+        if ($usersCount === 0) {
+            throw new \RuntimeException('Database non compatibile: non sono presenti utenti con ruolo user.');
+        }
+
+        $chatRows = $pdo->query("
+            SELECT chat
+            FROM chat
+            WHERE chat IS NOT NULL
+            LIMIT 5
+        ")->fetchAll(PDO::FETCH_ASSOC);
+
+        if (count($chatRows) === 0) {
+            throw new \RuntimeException('Database non compatibile: non sono presenti chat leggibili.');
+        }
+
+        $hasValidChatJson = false;
+
+        foreach ($chatRows as $row) {
+            $decoded = json_decode($row['chat'] ?? '', true);
+
+            if (
+                is_array($decoded) &&
+                isset($decoded['history']) &&
+                isset($decoded['history']['messages']) &&
+                is_array($decoded['history']['messages'])
+            ) {
+                $hasValidChatJson = true;
+                break;
+            }
+        }
+
+        if (! $hasValidChatJson) {
+            throw new \RuntimeException('Database non compatibile: il campo chat non contiene la struttura JSON attesa.');
+        }
+    }
+
+    private function tableExists(PDO $pdo, string $table): bool
+    {
+        $statement = $pdo->prepare("
+            SELECT name
+            FROM sqlite_master
+            WHERE type = 'table'
+            AND name = :table
+            LIMIT 1
+        ");
+
+        $statement->execute([
+            'table' => $table,
+        ]);
+
+        return $statement->fetchColumn() !== false;
+    }
+
+    private function assertColumnsExist(PDO $pdo, string $table, array $requiredColumns): void
+    {
+        $columns = $pdo->query("PRAGMA table_info({$table})")
+            ->fetchAll(PDO::FETCH_ASSOC);
+
+        $existingColumns = array_column($columns, 'name');
+
+        foreach ($requiredColumns as $column) {
+            if (! in_array($column, $existingColumns, true)) {
+                throw new \RuntimeException("Database non compatibile: nella tabella '{$table}' manca la colonna '{$column}'.");
+            }
+        }
     }
 
     private function clearPreviousImport(UploadedDatabase $uploadedDatabase): void
@@ -157,27 +266,14 @@ class WebuiImportService
             return null;
         }
 
-        /*
-         * Rimuove blocchi salvati da Open WebUI tipo:
-         * <details type="reasoning" ...>
-         *   ...
-         * </details>
-         */
         $content = preg_replace(
             '/<details\s+type=["\']reasoning["\'][^>]*>.*?<\/details>/is',
             '',
             $content
         );
 
-        /*
-         * Rimuove anche eventuali altri tag HTML rimasti.
-         * Esempio: <summary>, <br>, ecc.
-         */
         $content = strip_tags($content);
 
-        /*
-         * Normalizza spazi e righe vuote eccessive.
-         */
         $content = preg_replace("/\n{3,}/", "\n\n", $content);
 
         return trim($content);

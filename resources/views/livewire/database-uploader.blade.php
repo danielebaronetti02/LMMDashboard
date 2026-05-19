@@ -3,6 +3,7 @@
 use App\Models\UploadedDatabase;
 use App\Services\WebuiImportService;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Validate;
 use Livewire\Volt\Component;
 use Livewire\WithFileUploads;
@@ -26,28 +27,41 @@ new class extends Component {
 
         $originalName = $this->databaseFile->getClientOriginalName();
 
-        if ($originalName !== 'webui.db') {
-            $this->addError('databaseFile', 'Il file deve chiamarsi esattamente webui.db.');
-            return;
-        }
-
-        UploadedDatabase::where('user_id', Auth::id())
-            ->where('is_active', true)
-            ->update(['is_active' => false]);
-
         $path = $this->databaseFile->storeAs(
             'webui-databases/' . Auth::id(),
-            'webui_' . now()->format('Ymd_His') . '.db'
+            'database_' . now()->format('Ymd_His') . '.' . $this->databaseFile->getClientOriginalExtension()
         );
 
-        $uploadedDatabase = UploadedDatabase::create([
-            'user_id' => Auth::id(),
-            'original_name' => $originalName,
-            'stored_path' => $path,
-            'is_active' => true,
-        ]);
+        try {
+            $uploadedDatabase = UploadedDatabase::create([
+                'user_id' => Auth::id(),
+                'original_name' => $originalName,
+                'stored_path' => $path,
+                'is_active' => false,
+            ]);
 
-        $importService->import($uploadedDatabase);
+            $importService->import($uploadedDatabase);
+
+            UploadedDatabase::where('user_id', Auth::id())
+                ->where('id', '!=', $uploadedDatabase->id)
+                ->where('is_active', true)
+                ->update(['is_active' => false]);
+
+            $uploadedDatabase->update([
+                'is_active' => true,
+            ]);
+        } catch (\Throwable $e) {
+            if (isset($uploadedDatabase)) {
+                Storage::delete($uploadedDatabase->stored_path);
+                $uploadedDatabase->delete();
+            } else {
+                Storage::delete($path);
+            }
+
+            $this->addError('databaseFile', $e->getMessage());
+
+            return;
+        }
 
         $this->redirectRoute('dashboard', navigate: true);
     }
@@ -57,13 +71,13 @@ new class extends Component {
 
 <div class="mx-auto max-w-xl rounded-xl border border-neutral-200 bg-white p-8 shadow-sm dark:border-neutral-700 dark:bg-neutral-900">
     <h2 class="mb-4 text-2xl font-bold text-neutral-900 dark:text-neutral-100">
-        {{ $replaceMode ? 'Ricarica webui.db' : 'Carica webui.db' }}
+        {{ $replaceMode ? 'Ricarica database' : 'Carica database' }}
     </h2>
 
     <p class="mb-6 text-sm text-neutral-600 dark:text-neutral-300">
         {{ $replaceMode
-            ? 'Carica una versione aggiornata del file webui.db. Il nuovo file diventerà quello attivo e i dati verranno reimportati.'
-            : 'Per iniziare devi caricare il file webui.db da cui estrarre utenti, chat e conversazioni.'
+            ? 'Carica una versione aggiornata del database. Il sistema controllerà automaticamente se il file è compatibile.'
+            : 'Per iniziare devi caricare un database SQLite compatibile con la struttura richiesta.'
         }}
     </p>
 
@@ -96,6 +110,6 @@ new class extends Component {
     </div>
 
     <div wire:loading wire:target="uploadDatabase" class="mt-4 text-sm text-neutral-500">
-        Importazione dati in MySQL...
+        Controllo compatibilità e importazione dati...
     </div>
 </div>
