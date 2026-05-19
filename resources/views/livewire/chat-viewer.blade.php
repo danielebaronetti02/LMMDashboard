@@ -294,63 +294,150 @@ new class extends Component {
 
     <div class="grid gap-4 md:grid-cols-3 xl:grid-cols-6">
         <div class="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-900">
-            <p class="text-xs text-neutral-500 dark:text-neutral-400">
-                Tempo totale
-            </p>
-
+            <p class="text-xs text-neutral-500 dark:text-neutral-400">Tempo totale</p>
             <p class="mt-1 text-2xl font-bold text-neutral-900 dark:text-neutral-100">
                 {{ $formattedTime }}
             </p>
         </div>
 
         <div class="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-900">
-            <p class="text-xs text-neutral-500 dark:text-neutral-400">
-                Interazioni utente
-            </p>
-
+            <p class="text-xs text-neutral-500 dark:text-neutral-400">Interazioni utente</p>
             <p class="mt-1 text-2xl font-bold text-neutral-900 dark:text-neutral-100">
                 {{ $chat->total_student_interactions }}
             </p>
         </div>
 
         <div class="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-900">
-            <p class="text-xs text-neutral-500 dark:text-neutral-400">
-                Domande
-            </p>
-
+            <p class="text-xs text-neutral-500 dark:text-neutral-400">Domande</p>
             <p class="mt-1 text-2xl font-bold text-neutral-900 dark:text-neutral-100">
                 {{ $chat->question_messages_count }}
             </p>
         </div>
 
         <div class="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-900">
-            <p class="text-xs text-neutral-500 dark:text-neutral-400">
-                Messaggi senza domanda
-            </p>
-
+            <p class="text-xs text-neutral-500 dark:text-neutral-400">Messaggi senza domanda</p>
             <p class="mt-1 text-2xl font-bold text-neutral-900 dark:text-neutral-100">
                 {{ $chat->non_question_messages_count }}
             </p>
         </div>
 
         <div class="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-900">
-            <p class="text-xs text-neutral-500 dark:text-neutral-400">
-                Token utente stimati
-            </p>
-
+            <p class="text-xs text-neutral-500 dark:text-neutral-400">Token utente stimati</p>
             <p class="mt-1 text-2xl font-bold text-neutral-900 dark:text-neutral-100">
                 {{ $chat->total_student_tokens }}
             </p>
         </div>
 
         <div class="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-700 dark:bg-neutral-900">
-            <p class="text-xs text-neutral-500 dark:text-neutral-400">
-                Token totali stimati
-            </p>
-
+            <p class="text-xs text-neutral-500 dark:text-neutral-400">Token totali stimati</p>
             <p class="mt-1 text-2xl font-bold text-neutral-900 dark:text-neutral-100">
                 {{ $chat->total_tokens }}
             </p>
+        </div>
+    </div>
+
+    {{-- Barra esportazione --}}
+    <div class="sticky top-4 z-40 rounded-xl border border-neutral-200 bg-white/95 p-4 shadow-sm backdrop-blur dark:border-neutral-700 dark:bg-neutral-900/95">
+        <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div>
+                <p class="font-semibold text-neutral-900 dark:text-neutral-100">
+                    Interazioni selezionate: {{ count($selectedMessages) }}
+                </p>
+
+                <p class="text-sm text-neutral-500 dark:text-neutral-400">
+                    Seleziona i messaggi rilevanti. Cliccando sul pulsante verranno salvati su MySQL ed esportati in JSON.
+                </p>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+                <button
+                    type="button"
+                    wire:click="toggleSelectAll"
+                    class="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-semibold text-neutral-700 transition hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                >
+                    {{ $this->allMessagesSelected() ? 'Deseleziona tutto' : 'Seleziona tutto' }}
+                </button>
+
+                <button
+                    type="button"
+                    wire:click="exportSelectedInteractions"
+                    class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
+                >
+                    Esporta selezionate in JSON
+                </button>
+            </div>
+        </div>
+
+        @if ($saved)
+            <p class="mt-3 text-sm font-medium text-green-600 dark:text-green-400">
+                Interazioni salvate ed esportate correttamente.
+            </p>
+        @endif
+    </div>
+
+    {{-- Conversazione --}}
+    <div class="rounded-xl border border-neutral-200 bg-white p-6 shadow-sm dark:border-neutral-700 dark:bg-neutral-900">
+        <h2 class="mb-6 text-xl font-bold text-neutral-900 dark:text-neutral-100">
+            Conversazione
+        </h2>
+
+        <div class="space-y-5">
+            @forelse ($messages as $message)
+                @php
+                    $isUser = $message->role === 'user';
+                    $isAssistant = $message->role === 'assistant';
+                @endphp
+
+                <div class="flex {{ $isUser ? 'justify-end' : 'justify-start' }}">
+                    <div class="flex max-w-[75%] gap-3 {{ $isUser ? 'flex-row-reverse' : 'flex-row' }}">
+
+                        {{-- Checkbox --}}
+                        <div class="pt-3">
+                            <input
+                                type="checkbox"
+                                wire:model.live="selectedMessages"
+                                value="{{ $message->id }}"
+                                class="h-4 w-4 rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
+                            >
+                        </div>
+
+                        {{-- Bubble --}}
+                        <div
+                            class="rounded-2xl border px-5 py-4 shadow-sm
+                                {{ $isUser
+                                    ? 'border-blue-200 bg-blue-600 text-white dark:border-blue-800 dark:bg-blue-700'
+                                    : 'border-neutral-200 bg-neutral-100 text-neutral-900 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100'
+                                }}"
+                        >
+                            <div class="mb-2 flex items-center justify-between gap-4">
+                                <span class="text-xs font-bold uppercase tracking-wide {{ $isUser ? 'text-blue-100' : 'text-neutral-500 dark:text-neutral-400' }}">
+                                    {{ $isUser ? 'Studente' : ($isAssistant ? 'AI' : $message->role) }}
+                                </span>
+
+                                <span class="text-xs {{ $isUser ? 'text-blue-100' : 'text-neutral-500 dark:text-neutral-400' }}">
+                                    {{ $message->sent_at ? \Carbon\Carbon::parse($message->sent_at)->format('d/m/Y H:i') : '' }}
+                                </span>
+                            </div>
+
+                            <div class="prose prose-sm max-w-none whitespace-pre-wrap break-words dark:prose-invert {{ $isUser ? 'prose-invert' : '' }}">
+                                {{ $message->content }}
+                            </div>
+
+                            <div class="mt-3 text-xs {{ $isUser ? 'text-blue-100' : 'text-neutral-500 dark:text-neutral-400' }}">
+                                Token stimati: {{ $message->token_estimate }}
+
+                                @if ($message->has_question)
+                                    · domanda
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            @empty
+                <div class="rounded-xl border border-neutral-200 p-8 text-center text-neutral-500 dark:border-neutral-700 dark:text-neutral-400">
+                    Nessun messaggio trovato per questa chat.
+                </div>
+            @endforelse
         </div>
     </div>
 
@@ -473,110 +560,5 @@ new class extends Component {
                 @endif
             </div>
         </form>
-    </div>
-
-    {{-- Barra esportazione --}}
-    <div class="sticky top-4 z-40 rounded-xl border border-neutral-200 bg-white/95 p-4 shadow-sm backdrop-blur dark:border-neutral-700 dark:bg-neutral-900/95">
-        <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <div>
-                <p class="font-semibold text-neutral-900 dark:text-neutral-100">
-                    Interazioni selezionate: {{ count($selectedMessages) }}
-                </p>
-
-                <p class="text-sm text-neutral-500 dark:text-neutral-400">
-                    Seleziona i messaggi rilevanti. Cliccando sul pulsante verranno salvati su MySQL ed esportati in JSON.
-                </p>
-            </div>
-
-            <div class="flex flex-wrap gap-2">
-                <button
-                    type="button"
-                    wire:click="toggleSelectAll"
-                    class="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-semibold text-neutral-700 transition hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
-                >
-                    {{ $this->allMessagesSelected() ? 'Deseleziona tutto' : 'Seleziona tutto' }}
-                </button>
-
-                <button
-                    type="button"
-                    wire:click="exportSelectedInteractions"
-                    class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
-                >
-                    Esporta selezionate in JSON
-                </button>
-            </div>
-        </div>
-
-        @if ($saved)
-            <p class="mt-3 text-sm font-medium text-green-600 dark:text-green-400">
-                Interazioni salvate ed esportate correttamente.
-            </p>
-        @endif
-    </div>
-
-    {{-- Conversazione --}}
-    <div class="rounded-xl border border-neutral-200 bg-white p-6 shadow-sm dark:border-neutral-700 dark:bg-neutral-900">
-        <h2 class="mb-6 text-xl font-bold text-neutral-900 dark:text-neutral-100">
-            Conversazione
-        </h2>
-
-        <div class="space-y-5">
-            @forelse ($messages as $message)
-                @php
-                    $isUser = $message->role === 'user';
-                    $isAssistant = $message->role === 'assistant';
-                @endphp
-
-                <div class="flex {{ $isUser ? 'justify-end' : 'justify-start' }}">
-                    <div class="flex max-w-[75%] gap-3 {{ $isUser ? 'flex-row-reverse' : 'flex-row' }}">
-
-                        {{-- Checkbox --}}
-                        <div class="pt-3">
-                            <input
-                                type="checkbox"
-                                wire:model.live="selectedMessages"
-                                value="{{ $message->id }}"
-                                class="h-4 w-4 rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
-                            >
-                        </div>
-
-                        {{-- Bubble --}}
-                        <div
-                            class="rounded-2xl border px-5 py-4 shadow-sm
-                                {{ $isUser
-                                    ? 'border-blue-200 bg-blue-600 text-white dark:border-blue-800 dark:bg-blue-700'
-                                    : 'border-neutral-200 bg-neutral-100 text-neutral-900 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100'
-                                }}"
-                        >
-                            <div class="mb-2 flex items-center justify-between gap-4">
-                                <span class="text-xs font-bold uppercase tracking-wide {{ $isUser ? 'text-blue-100' : 'text-neutral-500 dark:text-neutral-400' }}">
-                                    {{ $isUser ? 'Studente' : ($isAssistant ? 'AI' : $message->role) }}
-                                </span>
-
-                                <span class="text-xs {{ $isUser ? 'text-blue-100' : 'text-neutral-500 dark:text-neutral-400' }}">
-                                    {{ $message->sent_at ? \Carbon\Carbon::parse($message->sent_at)->format('d/m/Y H:i') : '' }}
-                                </span>
-                            </div>
-
-                            <div class="prose prose-sm max-w-none whitespace-pre-wrap break-words dark:prose-invert {{ $isUser ? 'prose-invert' : '' }}">
-                                {{ $message->content }}
-                            </div>
-
-                            <div class="mt-3 text-xs {{ $isUser ? 'text-blue-100' : 'text-neutral-500 dark:text-neutral-400' }}">
-                                Token stimati: {{ $message->token_estimate }}
-
-                                @if ($message->has_question)
-                                    · domanda
-                                @endif
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            @empty
-                <div class="rounded-xl border border-neutral-200 p-8 text-center text-neutral-500 dark:border-neutral-700 dark:text-neutral-400">
-                    Nessun messaggio trovato per questa chat.
-                </div>
-            @endforelse
-        </div>
     </div>
 </div>

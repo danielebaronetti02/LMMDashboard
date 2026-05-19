@@ -41,7 +41,12 @@ new class extends Component {
     {
         $query = ImportedStudent::query()
             ->where('uploaded_database_id', $this->uploadedDatabaseId)
-            ->withCount('chats');
+            ->withCount('chats')
+            ->withCount([
+                'chats as completed_evaluations_count' => function ($query) {
+                    $query->where('evaluation_status', 'valutazioni_inserite');
+                },
+            ]);
 
         if ($this->search !== '') {
             $query->where(function ($q) {
@@ -52,6 +57,8 @@ new class extends Component {
 
         if ($this->sortField === 'chats_count') {
             $query->orderBy('chats_count', $this->sortDirection);
+        } elseif ($this->sortField === 'completed_evaluations_count') {
+            $query->orderBy('completed_evaluations_count', $this->sortDirection);
         } else {
             $query->orderBy($this->sortField, $this->sortDirection);
         }
@@ -94,7 +101,7 @@ new class extends Component {
 
             <thead class="bg-neutral-100 text-xs uppercase text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
                 <tr>
-                    <th class="w-5/12 px-4 py-3">
+                    <th class="w-4/12 px-4 py-3">
                         <button
                             type="button"
                             wire:click="sortBy('name')"
@@ -110,7 +117,7 @@ new class extends Component {
                         </button>
                     </th>
 
-                    <th class="w-5/12 px-4 py-3">
+                    <th class="w-4/12 px-4 py-3">
                         <button
                             type="button"
                             wire:click="sortBy('email')"
@@ -141,55 +148,89 @@ new class extends Component {
                             @endif
                         </button>
                     </th>
+
+                    <th class="w-2/12 px-4 py-3">
+                        <button
+                            type="button"
+                            wire:click="sortBy('completed_evaluations_count')"
+                            class="flex items-center gap-1 font-semibold hover:text-blue-600"
+                        >
+                            Chat valutate
+
+                            @if ($sortField === 'completed_evaluations_count')
+                                <span>
+                                    {{ $sortDirection === 'asc' ? '↑' : '↓' }}
+                                </span>
+                            @endif
+                        </button>
+                    </th>
                 </tr>
             </thead>
 
             <tbody class="divide-y divide-neutral-200 dark:divide-neutral-700">
-    @forelse ($students as $student)
-        <tr class="transition hover:bg-neutral-50 dark:hover:bg-neutral-800/70">
+                @forelse ($students as $student)
+                    <tr class="transition hover:bg-neutral-50 dark:hover:bg-neutral-800/70">
 
-            {{-- Nome --}}
-            <td class="truncate px-4 py-3 font-medium">
-                <a
-                    href="{{ route('students.chats', $student) }}"
-                    class="text-neutral-900 transition hover:text-blue-600 hover:underline dark:text-neutral-100 dark:hover:text-blue-400"
-                >
-                    {{ filled($student->name)
-                        ? $student->name
-                        : (filled($student->anonymous_id)
-                            ? $student->anonymous_id
-                            : (filled($student->email)
-                                ? str($student->email)->before('@')
-                                : '—')) }}
-                </a>
-            </td>
+                        {{-- Nome --}}
+                        <td class="truncate px-4 py-3 font-medium">
+                            <a
+                                href="{{ route('students.chats', $student) }}"
+                                class="text-neutral-900 transition hover:text-blue-600 hover:underline dark:text-neutral-100 dark:hover:text-blue-400"
+                            >
+                                {{ filled($student->name)
+                                    ? $student->name
+                                    : (filled($student->anonymous_id)
+                                        ? $student->anonymous_id
+                                        : (filled($student->email)
+                                            ? str($student->email)->before('@')
+                                            : '—')) }}
+                            </a>
+                        </td>
 
-            {{-- Email --}}
-            <td class="truncate px-4 py-3">
-                <a
-                    href="{{ route('students.chats', $student) }}"
-                    class="text-neutral-700 transition hover:text-blue-600 hover:underline dark:text-neutral-300 dark:hover:text-blue-400"
-                >
-                    {{ filled($student->email) ? $student->email : '—' }}
-                </a>
-            </td>
+                        {{-- Email --}}
+                        <td class="truncate px-4 py-3">
+                            <a
+                                href="{{ route('students.chats', $student) }}"
+                                class="text-neutral-700 transition hover:text-blue-600 hover:underline dark:text-neutral-300 dark:hover:text-blue-400"
+                            >
+                                {{ filled($student->email) ? $student->email : '—' }}
+                            </a>
+                        </td>
 
-            {{-- Numero chat --}}
-            <td class="px-4 py-3">
-                <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">
-                    {{ $student->chats_count }}
-                </span>
-            </td>
+                        {{-- Numero chat --}}
+                        <td class="px-4 py-3">
+                            <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                                {{ $student->chats_count }}
+                            </span>
+                        </td>
 
-        </tr>
-    @empty
-        <tr>
-            <td colspan="3" class="px-4 py-8 text-center text-neutral-500 dark:text-neutral-400">
-                Nessun utente trovato.
-            </td>
-        </tr>
-    @endforelse
-</tbody>
+                        {{-- Chat valutate --}}
+                        <td class="px-4 py-3">
+                            @php
+                                $allEvaluated = $student->chats_count > 0
+                                    && $student->completed_evaluations_count === $student->chats_count;
+                            @endphp
+
+                            <span
+                                class="rounded-full px-3 py-1 text-xs font-semibold
+                                    {{ $allEvaluated
+                                        ? 'bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300'
+                                        : 'bg-yellow-50 text-yellow-700 dark:bg-yellow-950 dark:text-yellow-300'
+                                    }}"
+                            >
+                                {{ $student->completed_evaluations_count }}/{{ $student->chats_count }}
+                            </span>
+                        </td>
+
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="4" class="px-4 py-8 text-center text-neutral-500 dark:text-neutral-400">
+                            Nessun utente trovato.
+                        </td>
+                    </tr>
+                @endforelse
+            </tbody>
 
         </table>
     </div>
