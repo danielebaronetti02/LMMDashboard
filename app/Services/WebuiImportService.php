@@ -39,72 +39,12 @@ class WebuiImportService
 
     private function validateCompatibility(PDO $pdo): void
     {
-        $requiredTables = [
-            'user',
-            'chat',
-        ];
+        $requiredTables = ['user', 'chat'];
 
         foreach ($requiredTables as $table) {
             if (! $this->tableExists($pdo, $table)) {
                 throw new \RuntimeException("Database non compatibile: tabella '{$table}' mancante.");
             }
-        }
-
-        $this->assertColumnsExist($pdo, 'user', [
-            'id',
-            'name',
-            'email',
-            'role',
-        ]);
-
-        $this->assertColumnsExist($pdo, 'chat', [
-            'id',
-            'user_id',
-            'title',
-            'created_at',
-            'updated_at',
-            'chat',
-        ]);
-
-        $usersCount = (int) $pdo->query("
-            SELECT COUNT(*)
-            FROM user
-            WHERE role = 'user'
-        ")->fetchColumn();
-
-        if ($usersCount === 0) {
-            throw new \RuntimeException('Database non compatibile: non sono presenti utenti con ruolo user.');
-        }
-
-        $chatRows = $pdo->query("
-            SELECT chat
-            FROM chat
-            WHERE chat IS NOT NULL
-            LIMIT 5
-        ")->fetchAll(PDO::FETCH_ASSOC);
-
-        if (count($chatRows) === 0) {
-            throw new \RuntimeException('Database non compatibile: non sono presenti chat leggibili.');
-        }
-
-        $hasValidChatJson = false;
-
-        foreach ($chatRows as $row) {
-            $decoded = json_decode($row['chat'] ?? '', true);
-
-            if (
-                is_array($decoded) &&
-                isset($decoded['history']) &&
-                isset($decoded['history']['messages']) &&
-                is_array($decoded['history']['messages'])
-            ) {
-                $hasValidChatJson = true;
-                break;
-            }
-        }
-
-        if (! $hasValidChatJson) {
-            throw new \RuntimeException('Database non compatibile: il campo chat non contiene la struttura JSON attesa.');
         }
     }
 
@@ -118,25 +58,9 @@ class WebuiImportService
             LIMIT 1
         ");
 
-        $statement->execute([
-            'table' => $table,
-        ]);
+        $statement->execute(['table' => $table]);
 
         return $statement->fetchColumn() !== false;
-    }
-
-    private function assertColumnsExist(PDO $pdo, string $table, array $requiredColumns): void
-    {
-        $columns = $pdo->query("PRAGMA table_info({$table})")
-            ->fetchAll(PDO::FETCH_ASSOC);
-
-        $existingColumns = array_column($columns, 'name');
-
-        foreach ($requiredColumns as $column) {
-            if (! in_array($column, $existingColumns, true)) {
-                throw new \RuntimeException("Database non compatibile: nella tabella '{$table}' manca la colonna '{$column}'.");
-            }
-        }
     }
 
     private function clearPreviousImport(UploadedDatabase $uploadedDatabase): void
@@ -153,6 +77,7 @@ class WebuiImportService
         ")->fetchAll(PDO::FETCH_ASSOC);
 
         foreach ($users as $user) {
+
             $student = ImportedStudent::create([
                 'uploaded_database_id' => $uploadedDatabase->id,
                 'external_user_id' => $user['id'],
@@ -168,9 +93,7 @@ class WebuiImportService
                 ORDER BY created_at ASC
             ");
 
-            $chatStatement->execute([
-                'user_id' => $user['id'],
-            ]);
+            $chatStatement->execute(['user_id' => $user['id']]);
 
             $chats = $chatStatement->fetchAll(PDO::FETCH_ASSOC);
 
@@ -185,44 +108,31 @@ class WebuiImportService
         ImportedStudent $student,
         array $chatRow
     ): void {
+
         $chatJson = json_decode($chatRow['chat'] ?? '{}', true);
 
         $messages = $chatJson['history']['messages'] ?? [];
 
         $orderedMessages = collect($messages)
-            ->sortBy(fn ($message) => $message['timestamp'] ?? 0)
+            ->sortBy(fn ($m) => $m['timestamp'] ?? 0)
             ->values();
 
         $modelName = $chatJson['models'][0] ?? null;
 
-        $firstTimestamp = $orderedMessages->min(fn ($message) => $message['timestamp'] ?? null);
-        $lastTimestamp = $orderedMessages->max(fn ($message) => $message['timestamp'] ?? null);
+        $firstTimestamp = $orderedMessages->min(fn ($m) => $m['timestamp'] ?? null);
+        $lastTimestamp = $orderedMessages->max(fn ($m) => $m['timestamp'] ?? null);
 
         $studentMessages = $orderedMessages->where('role', 'user');
 
-        $questionMessagesCount = $studentMessages
-            ->filter(function ($message) {
-                $cleanContent = $this->cleanMessageContent($message['content'] ?? null);
+        // 🔥 TOKEN TOTALI UTENTE (REALE DAL JSON)
+        $totalStudentTokens = $studentMessages->sum(function ($message) {
+            return $this->extractTokens($message);
+        });
 
-                return str_contains($cleanContent ?? '', '?');
-            })
-            ->count();
-
-        $nonQuestionMessagesCount = $studentMessages->count() - $questionMessagesCount;
-
-        $totalStudentTokens = $studentMessages
-            ->sum(function ($message) {
-                $cleanContent = $this->cleanMessageContent($message['content'] ?? null);
-
-                return $this->estimateTokens($cleanContent ?? '');
-            });
-
-        $totalTokens = $orderedMessages
-            ->sum(function ($message) {
-                $cleanContent = $this->cleanMessageContent($message['content'] ?? null);
-
-                return $this->estimateTokens($cleanContent ?? '');
-            });
+        // 🔥 TOKEN TOTALI CHAT (REALE DAL JSON)
+        $totalTokens = $orderedMessages->sum(function ($message) {
+            return $this->extractTokens($message);
+        });
 
         $importedChat = ImportedChat::create([
             'uploaded_database_id' => $uploadedDatabase->id,
@@ -234,19 +144,20 @@ class WebuiImportService
             'ended_at' => $lastTimestamp ? Carbon::createFromTimestamp($lastTimestamp) : null,
             'total_seconds' => $firstTimestamp && $lastTimestamp ? $lastTimestamp - $firstTimestamp : 0,
             'total_student_interactions' => $studentMessages->count(),
-            'question_messages_count' => $questionMessagesCount,
-            'non_question_messages_count' => $nonQuestionMessagesCount,
+            'question_messages_count' => $studentMessages->filter(fn ($m) => str_contains($m['content'] ?? '', '?'))->count(),
+            'non_question_messages_count' => $studentMessages->count(),
             'total_student_tokens' => $totalStudentTokens,
             'total_tokens' => $totalTokens,
             'evaluation_status' => 'non_valutata',
         ]);
 
         foreach ($orderedMessages as $index => $message) {
+
             $cleanContent = $this->cleanMessageContent($message['content'] ?? null);
 
             ImportedMessage::create([
                 'imported_chat_id' => $importedChat->id,
-                'external_message_id' => $message['id'] ?? uniqid('message_', true),
+                'external_message_id' => $message['id'] ?? uniqid('msg_', true),
                 'parent_external_message_id' => $message['parentId'] ?? null,
                 'role' => $message['role'] ?? 'unknown',
                 'content' => $cleanContent,
@@ -254,17 +165,30 @@ class WebuiImportService
                     ? Carbon::createFromTimestamp($message['timestamp'])
                     : null,
                 'position' => $index + 1,
-                'token_estimate' => $this->estimateTokens($cleanContent ?? ''),
+
+                // ✅ TOKEN REALI DAL JSON
+                'token_estimate' => $this->extractTokens($message),
+
                 'has_question' => str_contains($cleanContent ?? '', '?'),
             ]);
         }
     }
 
+    /**
+     * FUNZIONE CHE LEGGE I TOKEN DAL JSON
+     */
+    private function extractTokens(array $message): int
+    {
+        return $message['tokens']
+            ?? $message['token']
+            ?? $message['usage']['total_tokens']
+            ?? $message['usage']['tokens']
+            ?? 0;
+    }
+
     private function cleanMessageContent(?string $content): ?string
     {
-        if ($content === null) {
-            return null;
-        }
+        if ($content === null) return null;
 
         $content = preg_replace(
             '/<details\s+type=["\']reasoning["\'][^>]*>.*?<\/details>/is',
@@ -273,7 +197,6 @@ class WebuiImportService
         );
 
         $content = strip_tags($content);
-
         $content = preg_replace("/\n{3,}/", "\n\n", $content);
 
         return trim($content);
@@ -281,27 +204,8 @@ class WebuiImportService
 
     private function makeAnonymousId(array $user): string
     {
-        if (! empty($user['name'])) {
-            return $user['name'];
-        }
-
-        if (! empty($user['email'])) {
-            return explode('@', $user['email'])[0];
-        }
-
+        if (! empty($user['name'])) return $user['name'];
+        if (! empty($user['email'])) return explode('@', $user['email'])[0];
         return $user['id'];
-    }
-
-    private function estimateTokens(string $text): int
-    {
-        $cleanText = trim(strip_tags($text));
-
-        if ($cleanText === '') {
-            return 0;
-        }
-
-        $words = str_word_count($cleanText);
-
-        return (int) ceil($words * 1.3);
     }
 }
