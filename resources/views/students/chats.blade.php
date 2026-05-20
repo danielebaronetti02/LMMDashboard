@@ -4,7 +4,7 @@
         <div class="mb-8 flex items-center justify-between">
             <div>
                 <h1 class="text-3xl font-bold text-slate-900 dark:text-slate-100">
-                    Chat dello studente
+                    Chat dell'utente
                 </h1>
 
                 <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
