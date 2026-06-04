@@ -1,37 +1,3 @@
-<?php
-
-use App\Models\UploadedDatabase;
-use App\Models\ImportedStudent;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
-
-// 1. RECUPERO DEL DATABASE
-// Cerca l'ultimo database caricato e "attivo" dall'utente attualmente loggato.
-$uploadedDatabase = UploadedDatabase::where('user_id', Auth::id())
-    ->where('is_active', true)
-    ->latest() // Prende il più recente
-    ->first(); // Restituisce un singolo record (o null se non c'è)
-
-// 2. CONTROLLO ESISTENZA FISICA
-// Verifica se il file .db esiste fisicamente sul server (nella cartella storage).
-// Previene errori nel caso in cui il record esista nel DB ma il file sia stato cancellato per sbaglio.
-$databaseFileExists = $uploadedDatabase
-    ? Storage::exists($uploadedDatabase->stored_path)
-    : false;
-
-// 3. STATO DI VALIDITÀ
-// Il database è "valido" solo se esiste il record E il file fisico sul disco.
-$hasValidDatabase = $uploadedDatabase && $databaseFileExists;
-
-// 4. CONTEGGIO STUDENTI
-// Se c'è un database valido, conta quanti studenti sono stati importati per quel database.
-// Altrimenti imposta il conteggio a 0.
-$studentsCount = $hasValidDatabase
-    ? ImportedStudent::where('uploaded_database_id', $uploadedDatabase->id)->count()
-    : 0;
-
-?>
-
 {{-- Richiama il layout principale (app.blade.php) e imposta il titolo della pagina --}}
 <x-layouts::app :title="__('Dashboard')">
 

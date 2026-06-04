@@ -1,106 +1,3 @@
-<?php
-
-use App\Models\ImportedStudent;
-use Livewire\Volt\Component;
-use Livewire\WithPagination;
-
-new class extends Component {
-    // Abilita la paginazione di Livewire (i numerini delle pagine in fondo alla tabella)
-    use WithPagination;
-
-    // L'ID del database attualmente selezionato
-    public int $uploadedDatabaseId;
-
-    // Variabile collegata alla barra di ricerca
-    public string $search = '';
-
-    // Colonna di default per l'ordinamento e relativa direzione (ascendente/discendente)
-    public string $sortField = 'name';
-    public string $sortDirection = 'asc';
-
-    /**
-     * Viene eseguito quando il componente viene caricato la prima volta.
-     * Riceve l'ID del database dalla dashboard.
-     */
-    public function mount(int $uploadedDatabaseId): void
-    {
-        $this->uploadedDatabaseId = $uploadedDatabaseId;
-    }
-
-    /**
-     * "Lifecycle hook" di Livewire: scatta in automatico ogni volta
-     * che la variabile $search viene modificata dall'utente.
-     * Serve a riportare l'utente alla Pagina 1 quando fa una nuova ricerca.
-     */
-    public function updatingSearch(): void
-    {
-        $this->resetPage();
-    }
-
-    /**
-     * Gestisce il click sulle intestazioni delle colonne per ordinare i dati.
-     */
-    public function sortBy(string $field): void
-    {
-        // Se clicco sulla stessa colonna già attiva, inverto la direzione (da asc a desc o viceversa)
-        if ($this->sortField === $field) {
-            $this->sortDirection = $this->sortDirection === 'asc' ? 'desc' : 'asc';
-        } else {
-            // Se clicco su una colonna nuova, la imposto come colonna attiva in ordine ascendente
-            $this->sortField = $field;
-            $this->sortDirection = 'asc';
-        }
-
-        // Dopo aver cambiato l'ordinamento, torno alla Pagina 1
-        $this->resetPage();
-    }
-
-    /**
-     * Passa i dati alla vista (HTML). Viene ricalcolato ad ogni interazione (ricerca, cambio pagina, ordinamento).
-     */
-    public function with(): array
-    {
-        // 1. Inizia a costruire la query partendo dagli studenti di questo specifico database
-        $query = ImportedStudent::query()
-            ->where('uploaded_database_id', $this->uploadedDatabaseId)
-
-            // 2. Conta quante chat totali ha questo studente (crea una colonna virtuale 'chats_count')
-            ->withCount('chats')
-
-            // 3. Conta quante di queste chat hanno lo stato "valutazioni_inserite"
-            // e salva il numero in una colonna virtuale chiamata 'completed_evaluations_count'
-            ->withCount([
-                'chats as completed_evaluations_count' => function ($query) {
-                    $query->where('evaluation_status', 'valutazioni_inserite');
-                },
-            ]);
-
-        // 4. Se l'utente ha scritto qualcosa nella barra di ricerca, filtra per nome o email
-        if ($this->search !== '') {
-            $query->where(function ($q) {
-                $q->where('name', 'like', '%' . $this->search . '%')
-                    ->orWhere('email', 'like', '%' . $this->search . '%');
-            });
-        }
-
-        // 5. Applica l'ordinamento scelto dall'utente
-        if ($this->sortField === 'chats_count') {
-            $query->orderBy('chats_count', $this->sortDirection);
-        } elseif ($this->sortField === 'completed_evaluations_count') {
-            $query->orderBy('completed_evaluations_count', $this->sortDirection);
-        } else {
-            $query->orderBy($this->sortField, $this->sortDirection);
-        }
-
-        // 6. Restituisce i risultati impaginati (10 studenti per pagina)
-        return [
-            'students' => $query->paginate(10),
-        ];
-    }
-};
-
-?>
-
 <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800">
 
     {{-- HEADER TABELLA E BARRA DI RICERCA --}}
@@ -119,9 +16,6 @@ new class extends Component {
             {{--
                 wire:model.live.debounce.300ms:
                 Collega questo campo alla variabile PHP $search.
-                "live" significa che si aggiorna mentre digiti.
-                "debounce.300ms" aspetta che tu smetta di scrivere per 300 millisecondi prima di fare la query,
-                per evitare di sovraccaricare il database ad ogni singola lettera premuta.
             --}}
             <input
                 type="text"
@@ -207,13 +101,6 @@ new class extends Component {
                                 href="{{ route('students.chats', $student) }}"
                                 class="text-slate-900 transition hover:text-blue-600 hover:underline dark:text-slate-100 dark:hover:text-blue-400"
                             >
-                                {{--
-                                    Logica di "fallback" per il nome:
-                                    1. Se c'è un nome, mostralo.
-                                    2. Altrimenti, se c'è un ID anonimo, mostra quello.
-                                    3. Altrimenti, se c'è un'email, taglia tutto quello che c'è dopo la "@" e mostra la prima parte.
-                                    4. Se non c'è nulla di tutto questo, mostra un trattino '—'.
-                                --}}
                                 {{ filled($student->name)
                                     ? $student->name
                                     : (filled($student->anonymous_id)
@@ -244,12 +131,10 @@ new class extends Component {
                         {{-- Colonna 4: Badge Rapporto Valutazioni --}}
                         <td class="px-4 py-3">
                             @php
-                                // Verifica se lo studente ha almeno una chat E se le chat valutate sono uguali alle chat totali
                                 $allEvaluated = $student->chats_count > 0
                                     && $student->completed_evaluations_count === $student->chats_count;
                             @endphp
 
-                            {{-- Se tutto è stato valutato, il badge diventa verde. Altrimenti resta giallo. --}}
                             <span
                                 class="rounded-full px-3 py-1 text-xs font-semibold
                                     {{ $allEvaluated
@@ -276,7 +161,6 @@ new class extends Component {
     </div>
 
     {{-- SEZIONE PAGINAZIONE --}}
-    {{-- Genera automaticamente i bottoni "Precedente", "1", "2", "3", "Successivo" forniti da Laravel --}}
     <div class="mt-4">
         {{ $students->links() }}
     </div>

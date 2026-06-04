@@ -1,6 +1,7 @@
 <x-layouts::app :title="'Chat di ' . ($student->name ?? 'Studente')">
     <div class="min-h-full w-full px-6 py-4">
 
+        {{-- Intestazione Pagina --}}
         <div class="mb-8 flex items-center justify-between">
             <div>
                 <h1 class="text-3xl font-bold text-slate-900 dark:text-slate-100">
@@ -22,10 +23,12 @@
             </a>
         </div>
 
+        {{-- Sezione Prompt --}}
         <div class="mb-6">
             <livewire:student-prompt-manager :student-id="$student->id" />
         </div>
 
+        {{-- Sezione Chat Avviate (Questa è quella che si vedeva doppia!) --}}
         <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800">
             <h2 class="mb-4 text-xl font-bold text-slate-900 dark:text-slate-100">
                 Chat avviate
@@ -69,17 +72,17 @@
                                     {{ $chat->model_name ?? '—' }}
                                 </td>
 
-                                <td class="px-4 py-3">
+                                <td class="px-4 py-3 whitespace-nowrap">
                                     @if ($chat->evaluation_status === 'valutazioni_inserite')
-                                        <span class="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700 dark:bg-green-900/50 dark:text-green-300">
+                                        <span class="inline-block whitespace-nowrap rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700 dark:bg-green-900/50 dark:text-green-300">
                                             Valutazioni inserite
                                         </span>
                                     @elseif ($chat->evaluation_status === 'valutazioni_incomplete')
-                                        <span class="rounded-full bg-yellow-50 px-3 py-1 text-xs font-semibold text-yellow-700 dark:bg-yellow-900/50 dark:text-yellow-300">
+                                        <span class="inline-block whitespace-nowrap rounded-full bg-yellow-50 px-3 py-1 text-xs font-semibold text-yellow-700 dark:bg-yellow-900/50 dark:text-yellow-300">
                                             Valutazioni incomplete
                                         </span>
                                     @else
-                                        <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-700/50 dark:text-slate-300">
+                                        <span class="inline-block whitespace-nowrap rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-700/50 dark:text-slate-300">
                                             Non valutata
                                         </span>
                                     @endif
