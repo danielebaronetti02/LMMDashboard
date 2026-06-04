@@ -334,14 +334,15 @@ new class extends Component {
         </div>
 
         <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-            <p class="text-xs text-slate-500 dark:text-slate-400">Token utente stimati</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Token utente utilizzati</p>
             <p class="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">
                 {{ $chat->total_student_tokens }}
             </p>
         </div>
 
         <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-            <p class="text-xs text-slate-500 dark:text-slate-400">Token totali stimati</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Token totali utilizzati
+            </p>
             <p class="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">
                 {{ $chat->total_tokens }}
             </p>
@@ -424,7 +425,7 @@ new class extends Component {
                             <div class="mb-3 flex items-center justify-between gap-4">
                                 {{-- Aumentato da text-xs a text-sm --}}
                                 <span class="text-sm font-bold uppercase tracking-wide {{ $isUser ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400' }}">
-                                    {{ $isUser ? 'Studente' : ($isAssistant ? 'AI' : $message->role) }}
+                                    {{ $isUser ? ($chat->student->name ?? 'Studente') : ($isAssistant ? 'AI' : $message->role) }}
                                 </span>
 
                                 <span class="text-sm {{ $isUser ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400' }}">
@@ -432,18 +433,20 @@ new class extends Component {
                                 </span>
                             </div>
 
-                            {{-- Rimosso prose-sm, aggiunto text-base (16px) o md:text-lg (18px su schermi medi) per maggiore leggibilità --}}
-                            <div class="prose text-base md:text-lg max-w-none whitespace-pre-wrap break-words dark:prose-invert {{ $isUser ? 'prose-invert' : '' }}">
-                                {{ $message->content }}
+
+                            <div class="prose prose-lg max-w-none dark:prose-invert prose-headings:font-bold prose-p:leading-7 prose-li:leading-7 {{ $isUser ? 'prose-invert' : '' }}">
+                                {!! \Illuminate\Support\Str::markdown($message->content) !!}
                             </div>
 
                             {{-- Aumentato da text-xs a text-sm --}}
                             <div class="mt-4 text-sm {{ $isUser ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400' }}">
-                                Token stimati: {{ $message->token_estimate }}
+                                Token utilizzati: {{ $message->token_estimate }}
 
+                                {{--
                                 @if ($message->has_question)
                                     · <span class="font-semibold">domanda</span>
                                 @endif
+                                --}}
                             </div>
                         </div>
                     </div>
@@ -465,7 +468,7 @@ new class extends Component {
                 </h2>
 
                 <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                    Inserisci le valutazioni in trentesimi e un feedback sulla preparazione dello studente.
+                    Inserisci le valutazioni in trentesimi e un feedback sulla preparazione dell'utente.
                 </p>
             </div>
 
@@ -560,7 +563,7 @@ new class extends Component {
                 <textarea
                     rows="5"
                     wire:model="teacherFeedback"
-                    placeholder="Scrivi un feedback sulla qualità della preparazione dello studente..."
+                    placeholder="Scrivi un feedback sulla qualità della preparazione dell'utente..."
                     class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
                 ></textarea>
 
