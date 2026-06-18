@@ -43,8 +43,8 @@ class ImportedChat extends Model
         return $this->hasMany(ExportedInteraction::class, 'imported_chat_id');
     }
 
-    public function evaluation()
+    public function evaluations()
     {
-        return $this->hasOne(ChatEvaluation::class, 'imported_chat_id');
+        return $this->hasMany(\App\Models\ChatEvaluation::class, 'imported_chat_id', 'id');
     }
 }

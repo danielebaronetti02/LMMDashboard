@@ -6,93 +6,87 @@ use App\Models\UploadedDatabase;
 use App\Services\WebuiImportService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
-use Livewire\Attributes\Validate;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
 class DatabaseUploader extends Component
 {
-    // Abilita la gestione dell'upload dei file in Livewire
     use WithFileUploads;
 
-    // Definisce la variabile che conterrà il file caricato.
-    #[Validate('required|file|mimes:db,sqlite,sqlite3|max:51200')]
-    public $databaseFile;
+    // Aggiunto "int" per definire il tipo di dato
+    public int $sperimentazioneId;
 
-    // Booleano che indica se stiamo ricaricando un DB (true) o inserendolo per la prima volta (false)
+    /** @var \Illuminate\Http\UploadedFile|null */
+    public $databaseFile = null;
+
+    // Aggiunto "bool" (booleano, vero/falso)
     public bool $replaceMode = false;
 
-    /**
-     * Il metodo mount() viene eseguito al caricamento del componente.
-     */
-    public function mount(bool $replaceMode = false): void
+    // Aggiunti "int" e "bool" ai parametri del costruttore
+    public function mount(int $sperimentazioneId, bool $replaceMode = false): void
     {
+        $this->sperimentazioneId = $sperimentazioneId;
         $this->replaceMode = $replaceMode;
     }
 
-    /**
-     * Metodo principale eseguito quando l'utente clicca su "Carica database".
-     */
-    public function uploadDatabase(WebuiImportService $importService): void
+    public function uploadDatabase(WebuiImportService $importService)
     {
-        // 1. Controlla che il file rispetti le regole definite in alto
-        $this->validate();
+        // 1. Controlla solo che ci sia effettivamente un file
+        $this->validate([
+            'databaseFile' => 'required|file',
+        ]);
 
-        // 2. Salva il nome originale del file
+        // 2. Controllo MANUALE e infallibile dell'estensione
+        $extension = strtolower($this->databaseFile->getClientOriginalExtension());
+        if (!in_array($extension, ['db', 'sqlite', 'sqlite3'])) {
+            $this->addError('databaseFile', 'Formato non valido. Hai caricato un file .' . $extension . ', ma serve un .db o .sqlite');
+            return;
+        }
+
         $originalName = $this->databaseFile->getClientOriginalName();
 
-        // 3. Salva fisicamente il file sul server
+        // 3. Salvataggio del nuovo file fisico
         $path = $this->databaseFile->storeAs(
             'webui-databases/' . Auth::id(),
-            'database_' . now()->format('Ymd_His') . '.' . $this->databaseFile->getClientOriginalExtension()
+            'database_' . now()->format('Ymd_His') . '.' . $extension
         );
 
-        // 4. Blocco Try-Catch: proviamo a importare i dati.
         try {
-            // Registra il nuovo database nel nostro sistema (inizialmente inattivo)
-            $uploadedDatabase = UploadedDatabase::create([
+            // FIX CRITICO: Non usiamo più "create()". Usiamo "firstOrNew()" per riciclare l'ID esistente!
+            // In questo modo, le chat rimangono attaccate al vecchio ID e non perdono le valutazioni.
+            $uploadedDatabase = UploadedDatabase::firstOrNew([
+                'sperimentazione_id' => $this->sperimentazioneId,
+            ]);
+
+            // Se esisteva già un vecchio file sqlite, lo cancelliamo dal disco per non sprecare spazio server
+            if ($uploadedDatabase->exists && $uploadedDatabase->stored_path) {
+                Storage::delete($uploadedDatabase->stored_path);
+            }
+
+            // Aggiorniamo i dati della riga mantenendo intatto l'ID
+            $uploadedDatabase->fill([
                 'user_id' => Auth::id(),
                 'original_name' => $originalName,
                 'stored_path' => $path,
-                'is_active' => false,
-            ]);
-
-            // Lancia il servizio che legge fisicamente le tabelle SQLite
-            $importService->import($uploadedDatabase);
-
-            // Se l'importazione va a buon fine, disattiva tutti i vecchi database di questo utente...
-            UploadedDatabase::where('user_id', Auth::id())
-                ->where('id', '!=', $uploadedDatabase->id)
-                ->where('is_active', true)
-                ->update(['is_active' => false]);
-
-            // ...e attiva quello appena caricato.
-            $uploadedDatabase->update([
                 'is_active' => true,
             ]);
 
+            $uploadedDatabase->save();
+
+            // Lanciamo il nostro ImportService (che ora troverà le chat vecchie perché l'ID coincide!)
+            $importService->import($uploadedDatabase);
+
         } catch (\Throwable $e) {
-            // SE C'È UN ERRORE: Elimina il file fisico dal server e il record dal DB
-            if (isset($uploadedDatabase)) {
-                Storage::delete($uploadedDatabase->stored_path);
-                $uploadedDatabase->delete();
-            } else {
-                Storage::delete($path);
-            }
+            // Se qualcosa va storto, cancelliamo il file appena caricato per non lasciare spazzatura
+            Storage::delete($path);
 
-            // Mostra l'errore sotto al campo di caricamento
-            $this->addError('databaseFile', $e->getMessage());
-
-            return; // Interrompe l'esecuzione
+            $this->addError('databaseFile', 'Errore di importazione: ' . $e->getMessage());
+            return;
         }
 
-        // 5. Se tutto è andato bene, ricarica la dashboard
-        $this->redirectRoute('dashboard', navigate: true);
+        return redirect()->route('sperimentazioni.show', ['sperimentazione' => $this->sperimentazioneId]);
     }
 
-    /**
-     * Collega esplicitamente questa classe alla sua vista HTML
-     */
     public function render()
     {
         return view('livewire.database-uploader');

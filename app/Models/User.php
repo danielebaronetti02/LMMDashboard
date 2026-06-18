@@ -12,7 +12,8 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 
-#[Fillable(['name', 'email', 'password'])]
+// Aggiunti 'role' e 'is_approved' qui dentro
+#[Fillable(['name', 'email', 'password', 'role', 'is_approved'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -29,6 +30,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_approved' => 'boolean',
         ];
     }
 
@@ -42,5 +44,35 @@ class User extends Authenticatable
             ->take(2)
             ->map(fn ($word) => Str::substr($word, 0, 1))
             ->implode('');
+    }
+    /**
+     * Verifica se l'utente è un amministratore di sistema
+     */
+    public function isAdmin(): bool
+    {
+        return $this->role === 'admin';
+    }
+
+    /**
+     * Verifica se l'utente è un docente
+     */
+    public function isDocente(): bool
+    {
+        return $this->role === 'docente';
+    }
+    /**
+     * Le sperimentazioni CREATE da questo docente
+     */
+    public function sperimentazioniCreate()
+    {
+        return $this->hasMany(\App\Models\Sperimentazione::class, 'user_id');
+    }
+
+    /**
+     * Le sperimentazioni CONDIVISE con questo docente da altri
+     */
+    public function sperimentazioniCondivise()
+    {
+        return $this->belongsToMany(\App\Models\Sperimentazione::class, 'sperimentazione_user');
     }
 }

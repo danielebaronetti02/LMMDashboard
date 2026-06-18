@@ -32,7 +32,7 @@ class WebuiImportService
         $this->validateCompatibility($pdo);
 
         DB::transaction(function () use ($pdo, $uploadedDatabase) {
-            $this->clearPreviousImport($uploadedDatabase);
+            // ELIMINATO: $this->clearPreviousImport($uploadedDatabase); -> Non distruggiamo più i vecchi dati!
             $this->importStudentsAndChats($pdo, $uploadedDatabase);
         });
     }
@@ -63,11 +63,6 @@ class WebuiImportService
         return $statement->fetchColumn() !== false;
     }
 
-    private function clearPreviousImport(UploadedDatabase $uploadedDatabase): void
-    {
-        ImportedStudent::where('uploaded_database_id', $uploadedDatabase->id)->delete();
-    }
-
     private function importStudentsAndChats(PDO $pdo, UploadedDatabase $uploadedDatabase): void
     {
         $users = $pdo->query("
@@ -77,14 +72,18 @@ class WebuiImportService
         ")->fetchAll(PDO::FETCH_ASSOC);
 
         foreach ($users as $user) {
-
-            $student = ImportedStudent::create([
-                'uploaded_database_id' => $uploadedDatabase->id,
-                'external_user_id' => $user['id'],
-                'anonymous_id' => $this->makeAnonymousId($user),
-                'name' => $user['name'] ?? null,
-                'email' => $user['email'] ?? null,
-            ]);
+            // FIX: Usiamo updateOrCreate per preservare gli studenti esistenti
+            $student = ImportedStudent::updateOrCreate(
+                [
+                    'uploaded_database_id' => $uploadedDatabase->id,
+                    'external_user_id' => $user['id'],
+                ],
+                [
+                    'anonymous_id' => $this->makeAnonymousId($user),
+                    'name' => $user['name'] ?? null,
+                    'email' => $user['email'] ?? null,
+                ]
+            );
 
             $chatStatement = $pdo->prepare("
                 SELECT id, title, created_at, updated_at, chat
@@ -110,34 +109,30 @@ class WebuiImportService
     ): void {
 
         $chatJson = json_decode($chatRow['chat'] ?? '{}', true);
-
         $messages = $chatJson['history']['messages'] ?? [];
-
-        $orderedMessages = collect($messages)
-            ->sortBy(fn ($m) => $m['timestamp'] ?? 0)
-            ->values();
-
+        $orderedMessages = collect($messages)->sortBy(fn ($m) => $m['timestamp'] ?? 0)->values();
         $modelName = $chatJson['models'][0] ?? null;
 
         $firstTimestamp = $orderedMessages->min(fn ($m) => $m['timestamp'] ?? null);
         $lastTimestamp = $orderedMessages->max(fn ($m) => $m['timestamp'] ?? null);
-
         $studentMessages = $orderedMessages->where('role', 'user');
 
-        // 🔥 TOKEN TOTALI UTENTE (REALE DAL JSON)
         $totalStudentTokens = $studentMessages->sum(function ($message) {
             return $this->extractTokens($message);
         });
 
-        // 🔥 TOKEN TOTALI CHAT (REALE DAL JSON)
         $totalTokens = $orderedMessages->sum(function ($message) {
             return $this->extractTokens($message);
         });
 
-        $importedChat = ImportedChat::create([
+        // FIX: Usiamo firstOrNew. Se la chat esiste già, aggiorniamo solo i dati senza toccare lo status o le valutazioni
+        $importedChat = ImportedChat::firstOrNew([
             'uploaded_database_id' => $uploadedDatabase->id,
-            'imported_student_id' => $student->id,
             'external_chat_id' => $chatRow['id'],
+        ]);
+
+        $importedChat->fill([
+            'imported_student_id' => $student->id,
             'title' => $chatRow['title'] ?? null,
             'model_name' => $modelName,
             'started_at' => $firstTimestamp ? Carbon::createFromTimestamp($firstTimestamp) : null,
@@ -148,35 +143,42 @@ class WebuiImportService
             'non_question_messages_count' => $studentMessages->count(),
             'total_student_tokens' => $totalStudentTokens,
             'total_tokens' => $totalTokens,
-            'evaluation_status' => 'non_valutata',
         ]);
 
-        foreach ($orderedMessages as $index => $message) {
+        // Imposta lo stato iniziale SOLO se la chat è nuova (mai importata prima)
+        if (! $importedChat->exists) {
+            $importedChat->evaluation_status = 'non_valutata';
+        }
 
+        $importedChat->save();
+
+        foreach ($orderedMessages as $index => $message) {
             $cleanContent = $this->cleanMessageContent($message['content'] ?? null);
 
-            ImportedMessage::create([
-                'imported_chat_id' => $importedChat->id,
-                'external_message_id' => $message['id'] ?? uniqid('msg_', true),
-                'parent_external_message_id' => $message['parentId'] ?? null,
-                'role' => $message['role'] ?? 'unknown',
-                'content' => $cleanContent,
-                'sent_at' => isset($message['timestamp'])
-                    ? Carbon::createFromTimestamp($message['timestamp'])
-                    : null,
-                'position' => $index + 1,
+            // Creiamo un ID sicuro nel caso il messaggio di WebUI non ce l'abbia, per evitare duplicati
+            $messageExternalId = $message['id'] ?? 'msg_index_' . $index;
 
-                // ✅ TOKEN REALI DAL JSON
-                'token_estimate' => $this->extractTokens($message),
-
-                'has_question' => str_contains($cleanContent ?? '', '?'),
-            ]);
+            // FIX: Usiamo updateOrCreate per preservare i messaggi e le spunte dell'export
+            ImportedMessage::updateOrCreate(
+                [
+                    'imported_chat_id' => $importedChat->id,
+                    'external_message_id' => $messageExternalId,
+                ],
+                [
+                    'parent_external_message_id' => $message['parentId'] ?? null,
+                    'role' => $message['role'] ?? 'unknown',
+                    'content' => $cleanContent,
+                    'sent_at' => isset($message['timestamp'])
+                        ? Carbon::createFromTimestamp($message['timestamp'])
+                        : null,
+                    'position' => $index + 1,
+                    'token_estimate' => $this->extractTokens($message),
+                    'has_question' => str_contains($cleanContent ?? '', '?'),
+                ]
+            );
         }
     }
 
-    /**
-     * FUNZIONE CHE LEGGE I TOKEN DAL JSON
-     */
     private function extractTokens(array $message): int
     {
         return $message['tokens']

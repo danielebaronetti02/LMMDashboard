@@ -23,12 +23,7 @@
             </a>
         </div>
 
-        {{-- Sezione Prompt --}}
-        <div class="mb-6">
-            <livewire:student-prompt-manager :student-id="$student->id" />
-        </div>
-
-        {{-- Sezione Chat Avviate (Questa è quella che si vedeva doppia!) --}}
+        {{-- Sezione Chat Avviate --}}
         <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800">
             <h2 class="mb-4 text-xl font-bold text-slate-900 dark:text-slate-100">
                 Chat avviate
@@ -73,13 +68,28 @@
                                 </td>
 
                                 <td class="px-4 py-3 whitespace-nowrap">
-                                    @if ($chat->evaluation_status === 'valutazioni_inserite')
+                                    @php
+                                        // Cerchiamo la valutazione specifica del docente loggato
+                                        $myEval = $chat->evaluations->where('evaluated_by', auth()->id())->first();
+                                        $myStatus = 'non_valutata';
+
+                                        if ($myEval) {
+                                            $isComplete = filled($myEval->soft_skills_score)
+                                                       && filled($myEval->hard_skills_score)
+                                                       && filled($myEval->prompt_score)
+                                                       && filled($myEval->teacher_feedback);
+
+                                            $myStatus = $isComplete ? 'valutata' : 'bozza';
+                                        }
+                                    @endphp
+
+                                    @if ($myStatus === 'valutata')
                                         <span class="inline-block whitespace-nowrap rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700 dark:bg-green-900/50 dark:text-green-300">
-                                            Valutazioni inserite
+                                            Valutata
                                         </span>
-                                    @elseif ($chat->evaluation_status === 'valutazioni_incomplete')
+                                    @elseif ($myStatus === 'bozza')
                                         <span class="inline-block whitespace-nowrap rounded-full bg-yellow-50 px-3 py-1 text-xs font-semibold text-yellow-700 dark:bg-yellow-900/50 dark:text-yellow-300">
-                                            Valutazioni incomplete
+                                            Valutazione incompleta
                                         </span>
                                     @else
                                         <span class="inline-block whitespace-nowrap rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-700/50 dark:text-slate-300">
@@ -122,6 +132,11 @@
                     </tbody>
                 </table>
             </div>
+        </div>
+
+        {{-- Sezione Prompt --}}
+        <div class="mt-6">
+            <livewire:student-prompt-manager :student-id="$student->id" />
         </div>
 
     </div>

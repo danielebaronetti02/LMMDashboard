@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Models\ImportedStudent;
 use Livewire\Component;
 use Livewire\WithPagination;
+use Illuminate\Support\Facades\Auth;
 
 class ImportedStudentsTable extends Component
 {
@@ -69,10 +70,18 @@ class ImportedStudentsTable extends Component
             // 2. Conta quante chat totali ha questo studente
             ->withCount('chats')
 
-            // 3. Conta quante di queste chat hanno lo stato "valutazioni_inserite"
+            // 3. Conta quante chat hanno una valutazione COMPLETA da parte del docente attualmente loggato!
+            // Conta quante chat hanno una valutazione COMPLETA da parte del docente loggato
             ->withCount([
                 'chats as completed_evaluations_count' => function ($query) {
-                    $query->where('evaluation_status', 'valutazioni_inserite');
+                    $query->whereHas('evaluations', function ($evalQuery) {
+                        $evalQuery->where('evaluated_by', Auth::id())
+                                  ->whereNotNull('soft_skills_score')
+                                  ->whereNotNull('hard_skills_score')
+                                  ->whereNotNull('prompt_score')
+                                  ->whereNotNull('teacher_feedback')
+                                  ->where('teacher_feedback', '!=', '');
+                    });
                 },
             ]);
 

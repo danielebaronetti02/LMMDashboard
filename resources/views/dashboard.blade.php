@@ -1,170 +1,141 @@
-{{-- Richiama il layout principale (app.blade.php) e imposta il titolo della pagina --}}
-<x-layouts::app :title="__('Dashboard')">
+<x-layouts::app :title="$sperimentazione->titolo">
 
-    {{--
-        BOTTONE CAMBIO TEMA (MODALITÀ NOTTE/GIORNO)
-        Ha un design "Glassmorphism" (sfondo traslucido e sfocatura) per rimanere
-        sempre visibile ma non invasivo mentre si scorre la pagina.
-    --}}
-    <button
-        id="theme-toggle"
-        type="button"
-        onclick="toggleTheme()"
-        class="group fixed right-48 top-4 z-50 inline-flex items-center gap-2.5 rounded-full border border-slate-200/80 bg-white/80 px-4 py-2 text-sm font-medium text-slate-600 shadow-sm ring-1 ring-slate-900/5 backdrop-blur-md transition-all duration-300 hover:scale-105 hover:bg-white hover:text-blue-600 hover:shadow-md dark:border-slate-700/50 dark:bg-slate-800/80 dark:text-slate-300 dark:ring-white/5 dark:hover:bg-slate-800 dark:hover:text-blue-400"
-    >
-        <span id="theme-icon" class="text-base leading-none transition-transform duration-300 group-hover:rotate-12">🌙</span>
-        <span id="theme-label" class="tracking-wide">Modalità Notte</span>
-    </button>
+    <div x-data="{ isShareModalOpen: false }" class="relative">
 
-    {{-- Contenitore principale della pagina con margini laterali (px-6) --}}
-    <div class="min-h-full w-full px-6 py-4">
+        <button
+            id="theme-toggle"
+            type="button"
+            onclick="toggleTheme()"
+            class="group fixed right-124 top-7.5 z-50 inline-flex items-center gap-2.5 rounded-full border border-slate-200/80 bg-white/80 px-4 py-2 text-sm font-medium text-slate-600 shadow-sm ring-1 ring-slate-900/5 backdrop-blur-md transition-all duration-300 hover:scale-105 hover:bg-white hover:text-blue-600 hover:shadow-md dark:border-slate-700/50 dark:bg-slate-800/80 dark:text-slate-300 dark:ring-white/5 dark:hover:bg-slate-800 dark:hover:text-blue-400"
+        >
+            <span id="theme-icon" class="text-base leading-none transition-transform duration-300 group-hover:rotate-12">🌙</span>
+            <span id="theme-label" class="tracking-wide">Modalità Notte</span>
+        </button>
 
-        {{-- === HEADER DELLA DASHBOARD === --}}
-        <div class="relative mb-8 flex items-center justify-center">
+        <div class="min-h-full w-full px-6 py-4">
 
-            {{-- 1. Zona Sinistra: Pulsante per ricaricare il database --}}
-            <div class="absolute left-0 top-0">
-                {{-- Usa il tag <details> nativo HTML per creare un menu a tendina senza Javascript aggiuntivo --}}
-                <details class="relative">
-                    <summary class="cursor-pointer list-none rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500">
-                        {{ $hasValidDatabase ? 'Ricarica webui.db' : 'Carica webui.db' }}
-                    </summary>
-
-                    {{-- Quando si clicca, compare il componente Livewire di upload --}}
-                    <div class="absolute left-0 z-50 mt-3 w-[520px]">
-                        <livewire:database-uploader :replace-mode="$hasValidDatabase" />
-                    </div>
-                </details>
-            </div>
-
-            {{-- 2. Zona Centrale: Titolo --}}
-            <h1 class="text-3xl font-bold text-slate-900 dark:text-slate-100">
-                Dashboard utenti
-            </h1>
-
-            {{-- 3. Zona Destra: Info utente loggato e Menu Profilo --}}
-            <div class="absolute right-0 top-0 flex items-center gap-3">
-
-                {{-- Nome dell'utente --}}
-                <div class="text-right">
-                    <p class="text-xs text-slate-500 dark:text-slate-400">
-                        Utente loggato
-                    </p>
-                    <p class="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                        {{ auth()->user()->name }}
+            <div class="relative mb-8 flex items-center justify-between">
+                <div>
+                    <h1 class="text-3xl font-bold text-slate-900 dark:text-slate-100">
+                        {{ $sperimentazione->titolo }}
+                    </h1>
+                    <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
+                        {{ $sperimentazione->descrizione ?? 'Gestisci i dati di questa sperimentazione.' }}
                     </p>
                 </div>
+                <div class="flex items-center gap-4">
 
-                {{-- Menu a tendina profilo (Avatar) --}}
-                <details class="relative">
-                    <summary class="flex cursor-pointer list-none items-center justify-center rounded-full border border-slate-300 bg-white p-2 shadow-sm transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700/50">
-                        {{-- Icona dell'utente generica in SVG --}}
-                        <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            class="h-7 w-7 text-slate-700 dark:text-slate-200"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke="currentColor"
-                            stroke-width="1.8"
-                        >
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 7.5a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" />
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 20.25a7.5 7.5 0 0115 0" />
-                        </svg>
-                    </summary>
+                    @if ($sperimentazione->user_id === auth()->id())
+                        <button @click="isShareModalOpen = true" type="button" class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                                <path d="M15 8a3 3 0 10-2.977-2.63l-4.94 2.47a3 3 0 100 4.319l4.94 2.47a3 3 0 10.895-1.789l-4.94-2.47a3.027 3.027 0 000-.74l4.94-2.47C13.456 7.68 14.19 8 15 8z" />
+                            </svg>
+                            Condividi
+                        </button>
+                    @endif
 
-                    {{-- Contenuto del menu a tendina --}}
-                    <div class="absolute right-0 z-50 mt-3 w-56 rounded-xl border border-slate-200 bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-800">
-                        <div class="mb-3 border-b border-slate-200 pb-3 dark:border-slate-700">
-                            <p class="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                                {{ auth()->user()->name }}
-                            </p>
-                            <p class="truncate text-xs text-slate-500 dark:text-slate-400">
-                                {{ auth()->user()->email }}
-                            </p>
-                        </div>
+                    @if ($hasValidDatabase)
+                        <details class="relative">
+                            <summary class="cursor-pointer list-none rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500">
+                                Sostituisci webui.db
+                            </summary>
 
-                        <div class="block cursor-not-allowed rounded-lg px-3 py-2 text-sm text-slate-400 dark:text-slate-500">
-                            Impostazioni
-                        </div>
+                            <div class="absolute right-0 z-50 mt-3 w-[520px]">
+                                <livewire:database-uploader :sperimentazione-id="$sperimentazione->id" :replace-mode="true" />
+                            </div>
+                        </details>
+                    @endif
 
-                        {{-- Tasto per uscire (Logout) --}}
-                        <form method="POST" action="{{ route('logout') }}">
-                            @csrf
-                            <button
-                                type="submit"
-                                class="mt-1 w-full rounded-lg px-3 py-2 text-left text-sm text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/30"
-                            >
-                                Logout
-                            </button>
-                        </form>
-                    </div>
-                </details>
+                    <a href="{{ route('dashboard') }}" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700/50">
+                        &larr; Torna indietro
+                    </a>
+                </div>
             </div>
+
+            @if (! $hasValidDatabase)
+                <div class="mt-16 flex justify-center">
+                    <div class="w-full max-w-2xl">
+                        <div class="mb-6 rounded-xl border border-yellow-200 bg-yellow-50 p-5 text-yellow-900 dark:border-yellow-700/50 dark:bg-yellow-900/20 dark:text-yellow-300">
+                            <h2 class="text-lg font-bold">Nessun file webui.db presente</h2>
+                            <p class="mt-2 text-sm">
+                                Per usare la dashboard devi prima caricare il file <strong class="dark:text-yellow-100">webui.db</strong>.
+                            </p>
+                        </div>
+
+                        <livewire:database-uploader :sperimentazione-id="$sperimentazione->id" />
+                    </div>
+                </div>
+            @else
+                <div class="mb-6 grid gap-4 md:grid-cols-3">
+                    <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800">
+                        <p class="text-sm text-slate-500 dark:text-slate-400">Database attivo</p>
+                        <p class="mt-2 font-semibold text-slate-900 dark:text-slate-100">{{ $uploadedDatabase->original_name }}</p>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800">
+                        <p class="text-sm text-slate-500 dark:text-slate-400">Utenti importati</p>
+                        <p class="mt-2 text-3xl font-bold text-slate-900 dark:text-slate-100">{{ $studentsCount }}</p>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800">
+                        <p class="text-sm text-slate-500 dark:text-slate-400">Ultimo caricamento</p>
+                        <p class="mt-2 font-semibold text-slate-900 dark:text-slate-100">{{ $uploadedDatabase->created_at->format('d/m/Y H:i') }}</p>
+                    </div>
+                </div>
+
+                <livewire:imported-students-table :uploaded-database-id="$uploadedDatabase->id" />
+            @endif
+
         </div>
 
-        {{-- === CONTENUTO DINAMICO === --}}
+        @if ($sperimentazione->user_id === auth()->id())
+            <div x-show="isShareModalOpen" style="display: none;" class="relative z-50" aria-labelledby="modal-title" role="dialog" aria-modal="true">
 
-        {{-- SCENARIO A: L'utente non ha ancora caricato il database --}}
-        @if (! $hasValidDatabase)
-            <div class="mt-16 flex justify-center">
-                <div class="w-full max-w-2xl">
+                <div x-show="isShareModalOpen"
+                     x-transition:enter="ease-out duration-300"
+                     x-transition:enter-start="opacity-0"
+                     x-transition:enter-end="opacity-100"
+                     x-transition:leave="ease-in duration-200"
+                     x-transition:leave-start="opacity-100"
+                     x-transition:leave-end="opacity-0"
+                     class="fixed inset-0 bg-gray-900/75 transition-opacity backdrop-blur-sm"></div>
 
-                    {{-- Banner di avviso giallo --}}
-                    <div class="mb-6 rounded-xl border border-yellow-200 bg-yellow-50 p-5 text-yellow-900 dark:border-yellow-700/50 dark:bg-yellow-900/20 dark:text-yellow-300">
-                        <h2 class="text-lg font-bold">
-                            Nessun file webui.db presente
-                        </h2>
+                <div class="fixed inset-0 z-10 w-screen overflow-y-auto">
+                    <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
 
-                        <p class="mt-2 text-sm">
-                            Per usare la dashboard devi prima caricare il file <strong class="dark:text-yellow-100">webui.db</strong>.
-                            Senza questo file non è possibile visualizzare utenti, chat e conversazioni.
-                        </p>
+                        <div x-show="isShareModalOpen"
+                             @click.away="isShareModalOpen = false"
+                             x-transition:enter="ease-out duration-300"
+                             x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                             x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                             x-transition:leave="ease-in duration-200"
+                             x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
+                             x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                             class="relative transform overflow-hidden rounded-xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+
+                            <div class="px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+                                <h3 class="text-xl font-bold leading-6 text-gray-900 dark:text-white" id="modal-title">
+                                    Condividi Sperimentazione
+                                </h3>
+                                <div class="mt-2">
+                                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                                        Invita altri docenti o ricercatori ad accedere ai dati.
+                                    </p>
+
+                                    <div class="mt-4">
+                                        <livewire:share-sperimentazione :sperimentazione-id="$sperimentazione->id" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="bg-gray-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6 dark:bg-slate-900/50">
+                                <button @click="isShareModalOpen = false" type="button" class="mt-3 inline-flex w-full justify-center rounded-lg bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50 sm:mt-0 sm:w-auto dark:bg-slate-800 dark:text-gray-300 dark:ring-gray-600 dark:hover:bg-slate-700 transition">
+                                    Chiudi Finestra
+                                </button>
+                            </div>
+                        </div>
+
                     </div>
-
-                    {{-- Mostra il box per caricare il file direttamente al centro pagina --}}
-                    <livewire:database-uploader />
                 </div>
             </div>
-
-        {{-- SCENARIO B: Il database esiste ed è valido --}}
-        @else
-
-            {{-- Griglia superiore con le 3 statistiche principali --}}
-            <div class="mb-6 grid gap-4 md:grid-cols-3">
-                {{-- Nome del file caricato --}}
-                <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-                    <p class="text-sm text-slate-500 dark:text-slate-400">
-                        Database attivo
-                    </p>
-                    <p class="mt-2 font-semibold text-slate-900 dark:text-slate-100">
-                        {{ $uploadedDatabase->original_name }}
-                    </p>
-                </div>
-
-                {{-- Numero totale degli studenti estratti dal file --}}
-                <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-                    <p class="text-sm text-slate-500 dark:text-slate-400">
-                        Utenti importati
-                    </p>
-                    <p class="mt-2 text-3xl font-bold text-slate-900 dark:text-slate-100">
-                        {{ $studentsCount }}
-                    </p>
-                </div>
-
-                {{-- Data e ora in cui l'utente ha caricato il database attuale --}}
-                <div class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-                    <p class="text-sm text-slate-500 dark:text-slate-400">
-                        Ultimo caricamento
-                    </p>
-                    <p class="mt-2 font-semibold text-slate-900 dark:text-slate-100">
-                        {{ $uploadedDatabase->created_at->format('d/m/Y H:i') }}
-                    </p>
-                </div>
-            </div>
-
-            {{-- Include il componente Livewire che stampa e gestisce la tabella degli studenti --}}
-            <livewire:imported-students-table :uploaded-database-id="$uploadedDatabase->id" />
-
         @endif
 
     </div>

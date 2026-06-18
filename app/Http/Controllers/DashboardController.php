@@ -2,41 +2,39 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Sperimentazione;
+use App\Models\UploadedDatabase; // Aggiungi questa riga per importare il modello
 use Illuminate\Http\Request;
-use App\Models\UploadedDatabase;
-use App\Models\ImportedStudent;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
 
 class DashboardController extends Controller
 {
-    public function index()
+    public function show(Sperimentazione $sperimentazione)
     {
-        // 1. RECUPERO DEL DATABASE
-        // Cerca l'ultimo database caricato e "attivo" dall'utente attualmente loggato.
-        $uploadedDatabase = UploadedDatabase::where('user_id', Auth::id())
-            ->where('is_active', true)
-            ->latest() // Prende il più recente
-            ->first(); // Restituisce un singolo record (o null se non c'è)
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
 
-        // 2. CONTROLLO ESISTENZA FISICA
-        // Verifica se il file .db esiste fisicamente sul server (nella cartella storage).
-        $databaseFileExists = $uploadedDatabase
-            ? Storage::exists($uploadedDatabase->stored_path)
-            : false;
+        // SICUREZZA: Controlla che l'utente sia il creatore OPPURE che la sperimentazione sia condivisa
+        $isOwner = $sperimentazione->user_id === $user->id;
+        $isShared = $sperimentazione->sharedWith()->where('users.id', $user->id)->exists();
 
-        // 3. STATO DI VALIDITÀ
-        // Il database è "valido" solo se esiste il record E il file fisico sul disco.
-        $hasValidDatabase = $uploadedDatabase && $databaseFileExists;
+        abort_unless($isOwner || $isShared, 403, 'Non hai accesso a questa sperimentazione.');
 
-        // 4. CONTEGGIO STUDENTI
-        // Se c'è un database valido, conta quanti studenti sono stati importati per quel database.
-        // Altrimenti imposta il conteggio a 0.
-        $studentsCount = $hasValidDatabase
-            ? ImportedStudent::where('uploaded_database_id', $uploadedDatabase->id)->count()
-            : 0;
+        // LA MAGIA È QUI: Invece di affidarci alla relazione del modello,
+        // interroghiamo direttamente il database in modo infallibile!
+        $uploadedDatabase = UploadedDatabase::where('sperimentazione_id', $sperimentazione->id)
+                                ->where('is_active', true)
+                                ->first();
 
-        // Restituisce la vista passando le variabili elaborate
-        return view('dashboard', compact('uploadedDatabase', 'hasValidDatabase', 'studentsCount'));
+
+        $hasValidDatabase = $uploadedDatabase !== null;
+        $studentsCount = $hasValidDatabase ? $uploadedDatabase->students_count : 0;
+
+        return view('dashboard', [
+            'sperimentazione' => $sperimentazione,
+            'uploadedDatabase' => $uploadedDatabase,
+            'hasValidDatabase' => $hasValidDatabase,
+            'studentsCount' => $studentsCount,
+        ]);
     }
 }

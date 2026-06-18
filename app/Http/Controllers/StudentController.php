@@ -10,11 +10,22 @@ class StudentController extends Controller
     public function chats(ImportedStudent $student)
     {
         // CONTROLLO DI SICUREZZA
-        // Lo studente deve appartenere a un database caricato dall'utente attualmente loggato.
+        // 1. Carichiamo le relazioni necessarie
+        $student->load('uploadedDatabase');
+        $database = $student->uploadedDatabase;
+
+        // 2. Troviamo la sperimentazione collegata
+        $sperimentazione = \App\Models\Sperimentazione::findOrFail($database->sperimentazione_id);
+
+        // 3. Controlliamo i permessi (Proprietario o Invitato)
+        $isOwner = $sperimentazione->user_id === \Illuminate\Support\Facades\Auth::id();
+        $isShared = $sperimentazione->sharedWith()->where('users.id', \Illuminate\Support\Facades\Auth::id())->exists();
+
+        // 4. Se non è nessuno dei due, blocca l'accesso
         abort_unless(
-            $student->uploadedDatabase &&
-            $student->uploadedDatabase->user_id === Auth::id(),
-            403
+            $isOwner || $isShared,
+            403,
+            'Accesso negato: non hai il permesso di visualizzare le chat di questo studente.'
         );
 
         // Carica il prompt e le chat ordinate dalla più recente

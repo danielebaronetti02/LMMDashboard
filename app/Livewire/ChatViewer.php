@@ -7,6 +7,7 @@ use App\Models\ExportedInteraction;
 use App\Models\ImportedChat;
 use App\Models\ImportedMessage;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Livewire\Component;
 
 class ChatViewer extends Component
@@ -31,33 +32,39 @@ class ChatViewer extends Component
     // Flag salvataggio valutazione
     public bool $evaluationSaved = false;
 
+    // Flag per sapere se l'utente loggato è il creatore della sperimentazione
+    public bool $isOwner = false;
+
     // Metodo eseguito all'apertura della pagina
     public function mount(int $chatId): void
     {
-        // Salva ID chat
         $this->chatId = $chatId;
-
-        // Controlla autorizzazione accesso
         $this->authorizeChatAccess();
 
-        // Recupera messaggi già selezionati dal database
         $this->selectedMessages = ExportedInteraction::where('imported_chat_id', $this->chatId)
             ->where('selected_by', Auth::id())
             ->pluck('imported_message_id')
             ->map(fn ($id) => (string) $id)
             ->toArray();
 
-        // Carica chat e valutazione
-        $chat = ImportedChat::with('evaluation')->findOrFail($this->chatId);
+        // Carica la chat
+        $chat = ImportedChat::findOrFail($this->chatId);
 
-        $evaluation = $chat->evaluation;
+        // CERCA SOLO LA VALUTAZIONE DEL DOCENTE ATTUALMENTE LOGGATO
+        $evaluation = $chat->evaluations()->where('evaluated_by', Auth::id())->first();
 
-        // Se esiste una valutazione, riempie i campi
+        // Se questo docente ha già valutato, riempie i campi
         if ($evaluation) {
             $this->softSkillsScore = $evaluation->soft_skills_score;
             $this->hardSkillsScore = $evaluation->hard_skills_score;
             $this->promptScore = $evaluation->prompt_score;
             $this->teacherFeedback = $evaluation->teacher_feedback;
+
+            // Se tutti i campi sono pieni, consideriamo la valutazione "salvata/completa" e attiviamo il lucchetto
+            $this->evaluationSaved = filled($evaluation->soft_skills_score)
+                && filled($evaluation->hard_skills_score)
+                && filled($evaluation->prompt_score)
+                && filled($evaluation->teacher_feedback);
         }
     }
 
@@ -103,54 +110,61 @@ class ChatViewer extends Component
     // Salva valutazione docente
     public function saveEvaluation(): void
     {
-        // Verifica autorizzazione
         $this->authorizeChatAccess();
 
-        // Validazione input
+        // IL LUCCHETTO DI SICUREZZA:
+        // Se la valutazione era GIÀ stata salvata e completata, blocchiamo l'esecuzione.
+        if ($this->evaluationSaved) {
+            session()->flash('error', 'La valutazione definitiva è già stata inserita e non può essere modificata.');
+            return;
+        }
+
         $this->validate([
             'softSkillsScore' => ['nullable', 'integer', 'min:0', 'max:30'],
             'hardSkillsScore' => ['nullable', 'integer', 'min:0', 'max:30'],
-            'promptScore' => ['nullable', 'integer', 'min:0', 'max:30'],
+            'promptScore'     => ['nullable', 'integer', 'min:0', 'max:30'],
             'teacherFeedback' => ['nullable', 'string'],
         ]);
 
-        // Recupera chat
         $chat = ImportedChat::with('student')->findOrFail($this->chatId);
 
-        // Aggiorna o crea valutazione
-        $evaluation = ChatEvaluation::updateOrCreate(
+        // Aggiorna o crea i campi
+        ChatEvaluation::updateOrCreate(
             [
                 'imported_chat_id' => $chat->id,
+                'evaluated_by'     => Auth::id(),
             ],
             [
                 'imported_student_id' => $chat->imported_student_id,
-                'evaluated_by' => Auth::id(),
-                'soft_skills_score' => $this->softSkillsScore,
-                'hard_skills_score' => $this->hardSkillsScore,
-                'prompt_score' => $this->promptScore,
-                'teacher_feedback' => $this->teacherFeedback,
+                'soft_skills_score'   => $this->softSkillsScore,
+                'hard_skills_score'   => $this->hardSkillsScore,
+                'prompt_score'        => $this->promptScore,
+                'teacher_feedback'    => $this->teacherFeedback,
             ]
         );
 
-        // Controlla se tutti i campi sono compilati
-        $isComplete = filled($evaluation->soft_skills_score)
-            && filled($evaluation->hard_skills_score)
-            && filled($evaluation->prompt_score)
-            && filled($evaluation->teacher_feedback);
+        // Controlliamo se ora la valutazione è completa
+        $isComplete = filled($this->softSkillsScore)
+            && filled($this->hardSkillsScore)
+            && filled($this->promptScore)
+            && filled($this->teacherFeedback);
 
-        // Aggiorna stato valutazione chat
-        $chat->update([
-            'evaluation_status' => $isComplete
-                ? 'valutazioni_inserite'
-                : 'valutazioni_incomplete',
-        ]);
+        // Aggiorniamo la variabile del componente, così la grafica si congela all'istante
+        $this->evaluationSaved = $isComplete;
 
-        // Mostra messaggio successo
-        $this->evaluationSaved = true;
+        // Aggiorniamo lo stato sul database per questa chat
+        $chat->update(['evaluation_status' => $isComplete ? 'valutata' : 'bozza']);
+
+        if ($isComplete) {
+            // Se ha finito, mostriamo il messaggio in alto e i campi si bloccano
+            session()->flash('success', 'Valutazione salvata!');
+        } else {
+            // Se è solo una bozza, inviamo l'evento ad AlpineJS per mostrare il bannerino verde sotto il tasto
+            $this->dispatch('evaluation-saved');
+        }
     }
 
     // Esporta messaggi selezionati in JSON
-   // Esporta messaggi selezionati in JSON
     public function exportSelectedInteractions()
     {
         // Controllo autorizzazione
@@ -192,7 +206,7 @@ class ChatViewer extends Component
             },
         ])->findOrFail($this->chatId);
 
-        // --- CORREZIONE: Creazione array JSON completo ---
+        // Creazione array JSON completo
         $data = [
             'student' => [
                 'name' => $chat->student?->name,
@@ -230,12 +244,21 @@ class ChatViewer extends Component
         $chat = ImportedChat::with('student.uploadedDatabase')
             ->findOrFail($this->chatId);
 
-        // Blocca accesso se non autorizzato
+        abort_unless($chat->student && $chat->student->uploadedDatabase, 404, 'Dati della chat incompleti.');
+
+        $database = $chat->student->uploadedDatabase;
+        $sperimentazione = \App\Models\Sperimentazione::findOrFail($database->sperimentazione_id);
+
+        // SALVIAMO NELLA VARIABILE GLOBALE SE SEI IL PROPRIETARIO
+        $this->isOwner = $sperimentazione->user_id === Auth::id();
+
+        $isShared = $sperimentazione->sharedWith()->where('users.id', Auth::id())->exists();
+
+        // Blocca accesso se non sei né creatore né invitato
         abort_unless(
-            $chat->student &&
-            $chat->student->uploadedDatabase &&
-            $chat->student->uploadedDatabase->user_id === Auth::id(),
-            403
+            $this->isOwner || $isShared,
+            403,
+            'Accesso negato: non hai il permesso di visualizzare questa chat.'
         );
     }
 
@@ -244,15 +267,24 @@ class ChatViewer extends Component
     {
         $chat = ImportedChat::with([
             'student',
-            'evaluation.teacher',
             'messages' => function ($query) {
                 $query->orderBy('position');
             },
         ])->findOrFail($this->chatId);
 
+        // Peschiamo dal database SOLO le valutazioni completate dagli altri docenti
+        $otherEvaluations = \App\Models\ChatEvaluation::with('teacher')
+            ->where('imported_chat_id', $this->chatId)
+            ->where('evaluated_by', '!=', Auth::id())
+            ->whereNotNull('soft_skills_score')
+            ->whereNotNull('hard_skills_score')
+            ->whereNotNull('prompt_score')
+            ->get();
+
         return view('livewire.chat-viewer', [
             'chat' => $chat,
             'messages' => $chat->messages,
+            'otherEvaluations' => $otherEvaluations,
         ]);
     }
 }
