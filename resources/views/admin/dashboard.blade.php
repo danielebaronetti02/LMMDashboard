@@ -1,20 +1,11 @@
 <x-layouts::app :title="__('Pannello Amministratore')">
 
-    {{-- BOTTONE CAMBIO TEMA --}}
-    <button
-        id="theme-toggle"
-        type="button"
-        onclick="toggleTheme()"
-        class="group fixed right-80 top-7.5 z-50 inline-flex items-center gap-2.5 rounded-full border border-slate-200/80 bg-white/80 px-4 py-2 text-sm font-medium text-slate-600 shadow-sm ring-1 ring-slate-900/5 backdrop-blur-md transition-all duration-300 hover:scale-105 hover:bg-white hover:text-blue-600 hover:shadow-md dark:border-slate-700/50 dark:bg-slate-800/80 dark:text-slate-300 dark:ring-white/5 dark:hover:bg-slate-800 dark:hover:text-blue-400"
-    >
-        <span id="theme-icon" class="text-base leading-none transition-transform duration-300 group-hover:rotate-12">🌙</span>
-        <span id="theme-label" class="tracking-wide">Modalità Notte</span>
-    </button>
+    <div class="min-h-full w-full px-6 pb-4">
 
-    <div class="min-h-full w-full px-6 py-4">
+        {{-- HEADER STICKY E LOGOUT (Rimane fisso in alto quando scorri la pagina) --}}
+        <div class="sticky top-0 z-40 -mx-6 mb-8 flex flex-col gap-4 border-b border-slate-200 bg-slate-100/90 px-6 py-4 backdrop-blur-md transition-colors sm:flex-row sm:items-center sm:justify-between dark:border-slate-700/50 dark:bg-slate-900/90">
 
-        {{-- HEADER CON LOGOUT --}}
-        <div class="relative mb-8 flex items-center justify-between">
+            {{-- TITOLO A SINISTRA --}}
             <div>
                 <h1 class="text-3xl font-bold text-slate-900 dark:text-slate-100">
                     Pannello di Amministrazione
@@ -24,16 +15,29 @@
                 </p>
             </div>
 
-            <div class="flex items-center gap-4">
-                {{-- Pulsante Crea Utente --}}
-                <a href="{{ route('admin.users.create') }}" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500">
+            {{-- GRUPPO BOTTONI A DESTRA (In fila grazie a Flexbox e gap-4) --}}
+            <div class="flex flex-wrap items-center gap-4">
+
+                {{-- 1. Pulsante Crea Utente --}}
+                <a href="{{ route('admin.users.create') }}" class="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500">
                     Crea Utente
                 </a>
 
-                {{-- Menu Profilo & Logout --}}
-                <div class="flex items-center gap-3 ml-4 border-l border-slate-300 pl-4 dark:border-slate-600">
-                    <div class="text-right">
-                        <p class="text-xs text-slate-500 dark:text-slate-400">Admin</p>
+                {{-- 2. Pulsante Cambio Tema --}}
+                <button
+                    id="theme-toggle"
+                    type="button"
+                    onclick="toggleTheme()"
+                    class="group inline-flex items-center gap-2.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700/50"
+                >
+                    <span id="theme-icon" class="text-base leading-none transition-transform duration-300 group-hover:rotate-12">🌙</span>
+                    <span id="theme-label" class="hidden sm:inline">Modalità Notte</span>
+                </button>
+
+                {{-- 3. Menu Profilo & Logout (Separato da una barretta verticale) --}}
+                <div class="ml-2 flex items-center gap-3 border-l border-slate-300 pl-4 dark:border-slate-600">
+                    <div class="hidden text-right md:block">
+                        <p class="text-xs font-bold text-red-500 dark:text-red-400">Admin</p>
                         <p class="text-sm font-semibold text-slate-900 dark:text-slate-100">{{ auth()->user()->name }}</p>
                     </div>
 
@@ -55,6 +59,7 @@
                         </div>
                     </details>
                 </div>
+
             </div>
         </div>
 
