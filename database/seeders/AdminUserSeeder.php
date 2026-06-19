@@ -10,17 +10,15 @@ class AdminUserSeeder extends Seeder
 {
     public function run(): void
     {
-        // updateOrCreate cerca l'utente tramite email. Se non esiste lo crea, se esiste lo aggiorna.
         User::updateOrCreate(
             ['email' => 'admin@uniba.it'],
             [
                 'name'              => 'Amministratore di Sistema',
-                'password'          => Hash::make('PasswordSicura2026!'), // Cambiala in produzione!
-                'is_approved'       => true, // L'admin entra senza passare dalla Waiting Room
+                'password'          => Hash::make('PasswordSicura2026!'),
+                'is_approved'       => true,
 
-                // Se hai una colonna per il ruolo, decommenta la riga corrispondente alla tua struttura:
-                // 'role'           => 'admin',
-                // 'is_admin'       => true,
+                // Forziamo esplicitamente il ruolo di amministratore
+                'role'              => 'admin',
             ]
         );
 
