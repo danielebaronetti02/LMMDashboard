@@ -101,13 +101,8 @@
                                 href="{{ route('students.chats', $student) }}"
                                 class="text-slate-900 transition hover:text-blue-600 hover:underline dark:text-slate-100 dark:hover:text-blue-400"
                             >
-                                {{ filled($student->name)
-                                    ? $student->name
-                                    : (filled($student->anonymous_id)
-                                        ? $student->anonymous_id
-                                        : (filled($student->email)
-                                            ? str($student->email)->before('@')
-                                            : '—')) }}
+                                {{-- CLEAN CODE: Usiamo l'Accessor che abbiamo creato nel Modello --}}
+                                {{ $student->display_name }}
                             </a>
                         </td>
 

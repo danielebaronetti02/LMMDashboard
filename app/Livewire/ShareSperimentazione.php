@@ -4,59 +4,83 @@ namespace App\Livewire;
 
 use App\Models\Sperimentazione;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
-use Livewire\WithPagination; // Usiamo la paginazione per non far esplodere il popup
+use Livewire\WithPagination;
 
 class ShareSperimentazione extends Component
 {
     use WithPagination;
 
     public int $sperimentazioneId;
-    public string $search = ''; // Qui si salva in tempo reale ciò che l'utente digita
+    public string $search = '';
 
-    // Se l'utente digita qualcosa, resettiamo la pagina a 1
-    public function updatingSearch()
+    public function updatingSearch(): void
     {
         $this->resetPage();
     }
 
-    public function toggleShare(int $userId)
+    public function toggleShare(int $userId): void
     {
-        $sperimentazione = Sperimentazione::findOrFail($this->sperimentazioneId);
+        $sperimentazione = $this->getSperimentazione();
 
-        // Sicurezza extra: solo il proprietario può aggiungere/rimuovere
-        if ($sperimentazione->user_id !== Auth::id()) {
-            return;
-        }
+        $this->authorizeOwnership($sperimentazione);
 
-        // Il metodo "toggle" fa tutto da solo: se c'è lo toglie, se non c'è lo aggiunge!
+        // Il metodo "toggle" aggiunge l'ID se manca, lo rimuove se è già presente
         $sperimentazione->sharedWith()->toggle($userId);
     }
 
+    /**
+     * CLEAN CODE: Il metodo render delega la logica di business.
+     */
     public function render()
     {
-        $sperimentazione = Sperimentazione::findOrFail($this->sperimentazioneId);
+        $sperimentazione = $this->getSperimentazione();
         $sharedUserIds = $sperimentazione->sharedWith()->pluck('users.id')->toArray();
 
-        // Cerchiamo i docenti approvati (escludendo noi stessi)
-        $usersQuery = User::where('is_approved', 1)
-            ->where('id', '!=', Auth::id());
-
-        // Applichiamo la ricerca se c'è del testo
-        if (!empty($this->search)) {
-            $usersQuery->where(function ($query) {
-                $query->where('name', 'like', '%' . $this->search . '%')
-                      ->orWhere('email', 'like', '%' . $this->search . '%');
-            });
-        }
-
-        // Prendiamo 5 utenti per pagina così il modale non diventa chilometrico
-        $users = $usersQuery->orderBy('name')->paginate(5);
+        $query = $this->buildBaseQuery();
+        $this->applySearch($query);
 
         return view('livewire.share-sperimentazione', [
-            'users' => $users,
+            'users'         => $query->paginate(5),
             'sharedUserIds' => $sharedUserIds,
         ]);
+    }
+
+    // --- METODI PRIVATI DI SUPPORTO ---
+
+    private function getSperimentazione(): Sperimentazione
+    {
+        return Sperimentazione::findOrFail($this->sperimentazioneId);
+    }
+
+    private function authorizeOwnership(Sperimentazione $sperimentazione): void
+    {
+        abort_if(
+            $sperimentazione->user_id !== Auth::id(),
+            403,
+            'Azione non consentita: solo il creatore può modificare le condivisioni.'
+        );
+    }
+
+    private function buildBaseQuery(): Builder
+    {
+        return User::query()
+            ->where('is_approved', true)
+            ->where('id', '!=', Auth::id())
+            ->orderBy('name');
+    }
+
+    private function applySearch(Builder $query): void
+    {
+        if (blank($this->search)) {
+            return;
+        }
+
+        $query->where(fn ($q) =>
+            $q->where('name', 'like', '%' . $this->search . '%')
+              ->orWhere('email', 'like', '%' . $this->search . '%')
+        );
     }
 }

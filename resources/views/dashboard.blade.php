@@ -2,19 +2,10 @@
 
     <div x-data="{ isShareModalOpen: false }" class="relative">
 
-        <button
-            id="theme-toggle"
-            type="button"
-            onclick="toggleTheme()"
-            class="group fixed right-124 top-7.5 z-50 inline-flex items-center gap-2.5 rounded-full border border-slate-200/80 bg-white/80 px-4 py-2 text-sm font-medium text-slate-600 shadow-sm ring-1 ring-slate-900/5 backdrop-blur-md transition-all duration-300 hover:scale-105 hover:bg-white hover:text-blue-600 hover:shadow-md dark:border-slate-700/50 dark:bg-slate-800/80 dark:text-slate-300 dark:ring-white/5 dark:hover:bg-slate-800 dark:hover:text-blue-400"
-        >
-            <span id="theme-icon" class="text-base leading-none transition-transform duration-300 group-hover:rotate-12">🌙</span>
-            <span id="theme-label" class="tracking-wide">Modalità Notte</span>
-        </button>
+        <div class="min-h-full w-full px-6 pb-4">
 
-        <div class="min-h-full w-full px-6 py-4">
-
-            <div class="relative mb-8 flex items-center justify-between">
+            {{-- HEADER STICKY: Si "incolla" in alto quando scorri la pagina --}}
+            <div class="sticky top-0 z-40 -mx-6 mb-8 flex items-center justify-between border-b border-slate-200 bg-slate-100/90 px-6 py-6 backdrop-blur-md transition-colors dark:border-slate-700/50 dark:bg-slate-900/90">
                 <div>
                     <h1 class="text-3xl font-bold text-slate-900 dark:text-slate-100">
                         {{ $sperimentazione->titolo }}
@@ -23,8 +14,11 @@
                         {{ $sperimentazione->descrizione ?? 'Gestisci i dati di questa sperimentazione.' }}
                     </p>
                 </div>
+
+                {{-- GRUPPO BOTTONI ALLINEATI --}}
                 <div class="flex items-center gap-4">
 
+                    {{-- 1. BOTTONE CONDIVIDI --}}
                     @if ($sperimentazione->user_id === auth()->id())
                         <button @click="isShareModalOpen = true" type="button" class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
@@ -34,6 +28,7 @@
                         </button>
                     @endif
 
+                    {{-- 2. BOTTONE SOSTITUISCI --}}
                     @if ($hasValidDatabase)
                         <details class="relative">
                             <summary class="cursor-pointer list-none rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500">
@@ -46,6 +41,18 @@
                         </details>
                     @endif
 
+                    {{-- 3. BOTTONE TEMA --}}
+                    <button
+                        id="theme-toggle"
+                        type="button"
+                        onclick="toggleTheme()"
+                        class="group flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700/50"
+                    >
+                        <span id="theme-icon" class="text-base leading-none transition-transform duration-300 group-hover:rotate-12">🌙</span>
+                        <span id="theme-label">Modalità Notte</span>
+                    </button>
+
+                    {{-- 4. BOTTONE TORNA INDIETRO --}}
                     <a href="{{ route('dashboard') }}" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700/50">
                         &larr; Torna indietro
                     </a>

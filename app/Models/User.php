@@ -12,8 +12,8 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 
-// Aggiunti 'role' e 'is_approved' qui dentro
-#[Fillable(['name', 'email', 'password', 'role', 'is_approved'])]
+
+#[Fillable(['name', 'email', 'password', 'role', 'is_approved', 'has_seen_tutorial'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -31,6 +31,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_approved' => 'boolean',
+            'has_seen_tutorial' => 'boolean',
         ];
     }
 
@@ -45,6 +46,7 @@ class User extends Authenticatable
             ->map(fn ($word) => Str::substr($word, 0, 1))
             ->implode('');
     }
+
     /**
      * Verifica se l'utente è un amministratore di sistema
      */
@@ -60,6 +62,7 @@ class User extends Authenticatable
     {
         return $this->role === 'docente';
     }
+
     /**
      * Le sperimentazioni CREATE da questo docente
      */

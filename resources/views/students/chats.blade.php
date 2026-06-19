@@ -1,4 +1,4 @@
-<x-layouts::app :title="'Chat di ' . ($student->name ?? 'Studente')">
+<x-layouts::app :title="'Chat di ' . $student->display_name">
     <div class="min-h-full w-full px-6 py-4">
 
         {{-- Intestazione Pagina --}}
@@ -9,9 +9,10 @@
                 </h1>
 
                 <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
-                    {{ filled($student->name) ? $student->name : 'Nome non disponibile' }}
+                    {{-- CLEAN CODE: Uso dell'Accessor --}}
+                    {{ $student->display_name }}
                     —
-                    {{ filled($student->email) ? $student->email : 'Email non disponibile' }}
+                    {{ $student->email ?: 'Email non disponibile' }}
                 </p>
             </div>
 
@@ -47,19 +48,13 @@
 
                     <tbody class="divide-y divide-slate-200 dark:divide-slate-700">
                         @forelse ($student->chats as $chat)
-                            @php
-                                $minutes = floor($chat->total_seconds / 60);
-                                $seconds = $chat->total_seconds % 60;
-                                $formattedTime = $minutes . 'm ' . $seconds . 's';
-                            @endphp
-
                             <tr class="transition hover:bg-slate-50 dark:hover:bg-slate-700/50">
                                 <td class="min-w-56 px-4 py-3 font-medium">
                                     <a
                                         href="{{ route('chats.show', $chat) }}"
                                         class="text-slate-900 transition hover:text-blue-600 hover:underline dark:text-slate-100 dark:hover:text-blue-400"
                                     >
-                                        {{ filled($chat->title) ? $chat->title : 'Chat senza titolo' }}
+                                        {{ $chat->title ?: 'Chat senza titolo' }}
                                     </a>
                                 </td>
 
@@ -68,19 +63,9 @@
                                 </td>
 
                                 <td class="px-4 py-3 whitespace-nowrap">
+                                    {{-- CLEAN CODE: Richiamo del metodo dal Modello anziché avere blocchi PHP nella vista --}}
                                     @php
-                                        // Cerchiamo la valutazione specifica del docente loggato
-                                        $myEval = $chat->evaluations->where('evaluated_by', auth()->id())->first();
-                                        $myStatus = 'non_valutata';
-
-                                        if ($myEval) {
-                                            $isComplete = filled($myEval->soft_skills_score)
-                                                       && filled($myEval->hard_skills_score)
-                                                       && filled($myEval->prompt_score)
-                                                       && filled($myEval->teacher_feedback);
-
-                                            $myStatus = $isComplete ? 'valutata' : 'bozza';
-                                        }
+                                        $myStatus = $chat->evaluationStatusFor(auth()->id());
                                     @endphp
 
                                     @if ($myStatus === 'valutata')
@@ -99,7 +84,8 @@
                                 </td>
 
                                 <td class="px-4 py-3 text-slate-700 dark:text-slate-300">
-                                    {{ $formattedTime }}
+                                    {{-- CLEAN CODE: Accessor Formatted Time --}}
+                                    {{ $chat->formatted_time }}
                                 </td>
 
                                 <td class="px-4 py-3 text-slate-700 dark:text-slate-300">

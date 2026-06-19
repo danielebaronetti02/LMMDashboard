@@ -47,4 +47,33 @@ class ImportedChat extends Model
     {
         return $this->hasMany(\App\Models\ChatEvaluation::class, 'imported_chat_id', 'id');
     }
+    /**
+     * Accessor per ottenere il tempo formattato (es. 2m 15s)
+     */
+    public function getFormattedTimeAttribute(): string
+    {
+        $minutes = floor($this->total_seconds / 60);
+        $seconds = $this->total_seconds % 60;
+
+        return "{$minutes}m {$seconds}s";
+    }
+
+    /**
+     * Calcola lo stato della valutazione per un determinato utente
+     */
+    public function evaluationStatusFor(int $userId): string
+    {
+        $myEval = $this->evaluations->where('evaluated_by', $userId)->first();
+
+        if (!$myEval) {
+            return 'non_valutata';
+        }
+
+        $isComplete = filled($myEval->soft_skills_score)
+            && filled($myEval->hard_skills_score)
+            && filled($myEval->prompt_score)
+            && filled($myEval->teacher_feedback);
+
+        return $isComplete ? 'valutata' : 'bozza';
+    }
 }
