@@ -69,6 +69,11 @@ class ShareSperimentazione extends Component
         return User::query()
             ->where('is_approved', true)
             ->where('id', '!=', Auth::id())
+            // CLEAN CODE: Escludiamo esplicitamente gli admin dalla lista
+            ->where(function ($query) {
+                $query->where('role', '!=', 'admin')
+                      ->orWhereNull('role'); // Copre il caso in cui i docenti abbiano il campo role vuoto
+            })
             ->orderBy('name');
     }
 
