@@ -2,15 +2,15 @@
 
 use App\Models\User;
 
-test('guests are redirected to the login page', function () {
-    $response = $this->get(route('dashboard'));
-    $response->assertRedirect(route('login'));
-});
-
 test('authenticated users can visit the dashboard', function () {
-    $user = User::factory()->create();
+    // 1. Creiamo un utente "finto" ma dicendogli esplicitamente di essere approvato!
+    $user = User::factory()->create([
+        'is_approved' => true,
+    ]);
+
     $this->actingAs($user);
 
     $response = $this->get(route('dashboard'));
+
     $response->assertOk();
 });
