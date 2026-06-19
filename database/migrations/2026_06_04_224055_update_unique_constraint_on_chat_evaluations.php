@@ -9,21 +9,19 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('chat_evaluations', function (Blueprint $table) {
-            // 1. Dobbiamo prima sganciare la chiave esterna che tiene bloccato l'indice.
-            // Il nome della foreign key di solito è: {tabella}_{colonna}_foreign
-            $table->dropForeign('chat_evaluations_imported_chat_id_foreign');
+            // 1. Sganciamo la chiave esterna passando l'array con il nome della colonna (Cross-DB Safe)
+            $table->dropForeign(['imported_chat_id']);
 
-            // 2. ORA possiamo rimuovere l'indice unico senza che MySQL si lamenti!
-            $table->dropUnique('chat_evaluations_imported_chat_id_unique');
+            // 2. Rimuoviamo l'indice unico passando l'array
+            $table->dropUnique(['imported_chat_id']);
 
-            // 3. Ricreiamo la chiave esterna (per non perdere il collegamento)
-            // Se avevi cascade on delete prima, questo lo ripristina
+            // 3. Ricreiamo la chiave esterna (per non perdere il collegamento in cascata)
             $table->foreign('imported_chat_id')
                   ->references('id')
                   ->on('imported_chats')
                   ->onDelete('cascade');
 
-            // 4. Infine, creiamo la nuova regola: una valutazione per (Chat + Docente)
+            // 4. Infine, creiamo la nuova regola: una singola valutazione per combinazione (Chat + Docente)
             $table->unique(['imported_chat_id', 'evaluated_by'], 'chat_eval_chat_user_unique');
         });
     }
@@ -31,12 +29,16 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('chat_evaluations', function (Blueprint $table) {
-            // Se volessimo tornare indietro, facciamo il giro al contrario
-            $table->dropForeign('chat_evaluations_imported_chat_id_foreign');
-            $table->dropUnique('chat_eval_chat_user_unique');
+            // Se volessimo tornare indietro, facciamo il giro al contrario (sempre con la sintassi ad array)
+            $table->dropForeign(['imported_chat_id']);
 
+            // Per rimuovere un indice composito, passiamo l'array delle colonne che lo componevano
+            $table->dropUnique(['imported_chat_id', 'evaluated_by']);
+
+            // Ripristiniamo l'indice unico originale
             $table->unique('imported_chat_id');
 
+            // Ripristiniamo la chiave esterna
             $table->foreign('imported_chat_id')
                   ->references('id')
                   ->on('imported_chats')

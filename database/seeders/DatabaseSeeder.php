@@ -2,8 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-// use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -13,11 +11,12 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        // Richiama il seeder personalizzato per creare l'Amministratore
+        $this->call([
+            AdminUserSeeder::class,
         ]);
+
+        // Se in futuro creerai altri seeder (es. per generare docenti finti o ruoli),
+        // ti basterà aggiungerli qui sotto separati da una virgola!
     }
 }
