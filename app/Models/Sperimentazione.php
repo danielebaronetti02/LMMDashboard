@@ -8,7 +8,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Sperimentazione extends Model
 {
-    // Diciamo a Laravel il nome esatto della tabella
     protected $table = 'sperimentazioni';
 
     protected $fillable = [

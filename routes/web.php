@@ -45,8 +45,13 @@ Route::middleware(['auth', 'verified', 'approved'])->group(function () {
 
     // Chat e Studenti
     Route::get('/students/{student}/chats', [StudentController::class, 'chats'])->name('students.chats');
+
+    // ---> LA NUOVA ROTTA DEL PDF GLOBALE (Aggiunta qui) <---
+    Route::get('/students/{student}/evaluation-pdf', [StudentController::class, 'downloadGlobalEvaluationPdf'])->name('students.evaluation-pdf');
+
     Route::get('/chats/{chat}', [ChatController::class, 'show'])->name('chats.show');
     Route::get('/chats/{chat}/evaluation-pdf', [ChatController::class, 'downloadEvaluationPdf'])->name('chats.evaluation-pdf');
 });
+
 
 require __DIR__.'/settings.php';

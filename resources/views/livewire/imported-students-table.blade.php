@@ -13,10 +13,6 @@
         </div>
 
         <div class="w-full md:w-80">
-            {{--
-                wire:model.live.debounce.300ms:
-                Collega questo campo alla variabile PHP $search.
-            --}}
             <input
                 type="text"
                 wire:model.live.debounce.300ms="search"
@@ -30,18 +26,15 @@
     <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
         <table class="min-w-full table-fixed text-left text-sm">
 
-            {{-- Intestazioni delle colonne con i pulsanti per l'ordinamento --}}
             <thead class="bg-slate-50 text-xs uppercase text-slate-600 dark:bg-slate-900/50 dark:text-slate-300">
                 <tr>
                     <th class="w-4/12 px-4 py-3">
-                        {{-- Cliccando questo bottone si chiama la funzione sortBy('name') in PHP --}}
                         <button
                             type="button"
                             wire:click="sortBy('name')"
                             class="flex items-center gap-1 font-semibold hover:text-blue-600 dark:hover:text-blue-400"
                         >
                             Nome
-                            {{-- Mostra una freccia in su o in giù se questa è la colonna attualmente ordinata --}}
                             @if ($sortField === 'name')
                                 <span>{{ $sortDirection === 'asc' ? '↑' : '↓' }}</span>
                             @endif
@@ -89,45 +82,33 @@
                 </tr>
             </thead>
 
-            {{-- Corpo della tabella --}}
             <tbody class="divide-y divide-slate-200 dark:divide-slate-700">
-                {{-- Cicla gli studenti. Se l'array è vuoto salta alla sezione @empty --}}
                 @forelse ($students as $student)
                     <tr class="transition hover:bg-slate-50 dark:hover:bg-slate-700/50">
 
-                        {{-- Colonna 1: Nome --}}
                         <td class="truncate px-4 py-3 font-medium">
-                            <a
-                                href="{{ route('students.chats', $student) }}"
-                                class="text-slate-900 transition hover:text-blue-600 hover:underline dark:text-slate-100 dark:hover:text-blue-400"
-                            >
-                                {{-- CLEAN CODE: Usiamo l'Accessor che abbiamo creato nel Modello --}}
+                            <a href="{{ route('students.chats', $student) }}" class="text-slate-900 transition hover:text-blue-600 hover:underline dark:text-slate-100 dark:hover:text-blue-400">
                                 {{ $student->display_name }}
                             </a>
                         </td>
 
-                        {{-- Colonna 2: Email --}}
                         <td class="truncate px-4 py-3">
-                            <a
-                                href="{{ route('students.chats', $student) }}"
-                                class="text-slate-600 transition hover:text-blue-600 hover:underline dark:text-slate-300 dark:hover:text-blue-400"
-                            >
+                            <a href="{{ route('students.chats', $student) }}" class="text-slate-600 transition hover:text-blue-600 hover:underline dark:text-slate-300 dark:hover:text-blue-400">
                                 {{ filled($student->email) ? $student->email : '—' }}
                             </a>
                         </td>
 
-                        {{-- Colonna 3: Badge col Numero Totale di Chat --}}
                         <td class="px-4 py-3">
                             <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 dark:bg-blue-900/50 dark:text-blue-300">
                                 {{ $student->chats_count }}
                             </span>
                         </td>
 
-                        {{-- Colonna 4: Badge Rapporto Valutazioni --}}
+                        {{-- ================= COLONNA 4 CORRETTA (Usa il metodo dinamico!) ================= --}}
                         <td class="px-4 py-3">
                             @php
                                 $allEvaluated = $student->chats_count > 0
-                                    && $student->completed_evaluations_count === $student->chats_count;
+                                    && $student->evaluated_chats_count === $student->chats_count;
                             @endphp
 
                             <span
@@ -137,13 +118,12 @@
                                         : 'bg-yellow-50 text-yellow-700 dark:bg-yellow-900/50 dark:text-yellow-300'
                                     }}"
                             >
-                                {{ $student->completed_evaluations_count }}/{{ $student->chats_count }}
+                                {{ $student->evaluated_chats_count }}/{{ $student->chats_count }}
                             </span>
                         </td>
 
                     </tr>
                 @empty
-                    {{-- Cosa mostrare se la ricerca o il database non restituiscono nessuno studente --}}
                     <tr>
                         <td colspan="4" class="px-4 py-8 text-center text-slate-500 dark:text-slate-400">
                             Nessun utente trovato.
@@ -155,7 +135,6 @@
         </table>
     </div>
 
-    {{-- SEZIONE PAGINAZIONE --}}
     <div class="mt-4">
         {{ $students->links() }}
     </div>

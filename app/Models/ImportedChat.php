@@ -71,7 +71,6 @@ class ImportedChat extends Model
 
         $isComplete = filled($myEval->soft_skills_score)
             && filled($myEval->hard_skills_score)
-            && filled($myEval->prompt_score)
             && filled($myEval->teacher_feedback);
 
         return $isComplete ? 'valutata' : 'bozza';

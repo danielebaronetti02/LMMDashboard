@@ -11,12 +11,15 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
-    })
-    ->withMiddleware(function (Middleware $middleware) {
+
+        // 1. RISOLUZIONE NGROK: Diciamo a Laravel di fidarsi delle firme crittografiche che passano dal tunnel
+        $middleware->trustProxies(at: '*');
+
+        // 2. IL TUO CODICE: Manteniamo intatto l'alias per la Waiting Room
         $middleware->alias([
             'approved' => \App\Http\Middleware\EnsureUserIsApproved::class,
         ]);
+
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

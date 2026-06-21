@@ -12,10 +12,9 @@
 
     <form wire:submit="uploadDatabase" class="mt-8">
 
-        {{-- Area Drag & Drop (Nascondiamo l'input vero e proprio) --}}
+        {{-- Area Drag & Drop --}}
         <div class="relative flex w-full flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 py-12 transition-colors hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-900/50 dark:hover:bg-slate-900/80">
 
-            {{-- L'input file nascosto ma espanso su tutta l'area --}}
             <input
                 type="file"
                 wire:model="databaseFile"
@@ -23,7 +22,6 @@
                 class="absolute inset-0 z-50 h-full w-full cursor-pointer opacity-0"
             >
 
-            {{-- Contenuto visivo dell'area Dropzone --}}
             <div class="flex flex-col items-center space-y-3 text-center" wire:ignore>
                 <div class="rounded-full bg-blue-100 p-3 text-blue-600 dark:bg-blue-900/50 dark:text-blue-400">
                     <svg class="h-8 w-8" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
@@ -44,7 +42,20 @@
             </div>
         </div>
 
-        {{-- Preview visiva del file selezionato (Appare solo DOPO aver scelto il file) --}}
+
+        {{-- ================= IL "TRUCCO D'ILLUSIONISMO" (Appare SOLO mentre rilasci il file) ================= --}}
+        <div wire:loading wire:target="databaseFile" class="mt-4 w-full rounded-xl border border-indigo-200 bg-indigo-50/80 p-3.5 text-center shadow-inner dark:border-indigo-900/50 dark:bg-indigo-950/40">
+            <div class="inline-flex items-center justify-center gap-2 text-xs font-bold text-indigo-700 dark:text-indigo-300">
+                <svg class="h-4 w-4 animate-spin text-indigo-600 dark:text-indigo-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span>Acquisizione e Handshake crittografico del binario SQLite in corso...</span>
+            </div>
+        </div>
+
+
+        {{-- Preview visiva del file selezionato --}}
         @if ($databaseFile)
             <div class="mt-4 flex items-center justify-between rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-3 dark:border-indigo-900/50 dark:bg-indigo-900/20">
                 <div class="flex items-center gap-3 truncate">
@@ -72,12 +83,10 @@
                 class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-70 dark:bg-blue-600 dark:hover:bg-blue-500 sm:w-auto"
                 wire:loading.attr="disabled"
             >
-                {{-- Testo visibile normalmente --}}
                 <span wire:loading.remove wire:target="uploadDatabase">
                     {{ $replaceMode ? 'Sostituisci Database' : 'Carica ed Estrai Dati' }}
                 </span>
 
-                {{-- Testo visibile durante l'elaborazione del file --}}
                 <span wire:loading wire:target="uploadDatabase" class="inline-flex items-center gap-2">
                     <svg class="h-4 w-4 animate-spin text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>

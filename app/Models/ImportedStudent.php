@@ -2,8 +2,9 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 
 class ImportedStudent extends Model
 {
@@ -17,7 +18,6 @@ class ImportedStudent extends Model
 
     /**
      * Accessor per ottenere il nome formattato dello studente in modo pulito.
-     * Sostituisce i complessi operatori ternari nelle viste Blade.
      */
     protected function displayName(): Attribute
     {
@@ -53,5 +53,17 @@ class ImportedStudent extends Model
     public function prompt()
     {
         return $this->hasOne(StudentPrompt::class, 'imported_student_id');
+    }
+
+    // Calcola in tempo reale quante chat ha valutato il professore attualmente loggato
+    public function getEvaluatedChatsCountAttribute(): int
+    {
+        return $this->chats()->whereHas('evaluations', function ($query) {
+
+            // 2. SOSTITUITO "auth()->id()" con la Facade ufficiale "Auth::id()"
+            $query->where('evaluated_by', Auth::id())
+                  ->whereNotNull('soft_skills_score')
+                  ->whereNotNull('hard_skills_score');
+        })->count();
     }
 }

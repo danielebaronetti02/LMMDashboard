@@ -35,7 +35,6 @@ class ChatEvaluation extends Model
     {
         return filled($this->soft_skills_score)
             && filled($this->hard_skills_score)
-            && filled($this->prompt_score)
             && filled($this->teacher_feedback);
     }
 }

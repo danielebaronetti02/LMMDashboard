@@ -145,16 +145,25 @@
 
                     <div class="grid gap-4 sm:grid-cols-2">
                         @forelse ($sperimentazioniCondivise as $sperimentazione)
-                            <div class="rounded-xl border border-slate-200 p-4 transition hover:border-purple-500 hover:shadow-sm dark:border-slate-700 dark:hover:border-purple-500">
-                                <h3 class="font-bold text-slate-900 dark:text-slate-100">{{ $sperimentazione->titolo }}</h3>
-                                <p class="mt-1 text-sm text-slate-500 dark:text-slate-400 line-clamp-2">
-                                    {{ $sperimentazione->descrizione ?? 'Nessuna descrizione.' }}
-                                </p>
-                                <div class="mt-4 flex items-center justify-between">
+                            <div class="rounded-xl border border-slate-200 p-4 transition hover:border-purple-500 hover:shadow-sm dark:border-slate-700 dark:hover:border-purple-500 flex flex-col justify-between">
+                                <div>
+                                    {{-- IL BADGE DEL PROPRIETARIO (Incastonato a pillola) --}}
+                                    <div class="mb-1.5 flex items-center">
+                                        <span class="inline-flex items-center gap-1 rounded bg-purple-50 px-2 py-0.5 text-[10px] font-black tracking-wide text-purple-700 border border-purple-200/60 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800">
+                                            👤Autore :  {{ $sperimentazione->owner?->name ?? 'Collega' }}
+                                        </span>
+                                    </div>
+
+                                    <h3 class="font-bold text-slate-900 dark:text-slate-100">{{ $sperimentazione->titolo }}</h3>
+                                    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400 line-clamp-2">
+                                        {{ $sperimentazione->descrizione ?? 'Nessuna descrizione.' }}
+                                    </p>
+                                </div>
+
+                                <div class="mt-4 flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-700/60">
                                     <span class="text-xs text-slate-400 dark:text-slate-500">{{ $sperimentazione->created_at->format('d/m/Y') }}</span>
 
                                     <div class="flex items-center gap-2">
-                                        {{-- Tasto Apri (L'UNICO permesso qui) --}}
                                         <a href="{{ route('sperimentazioni.show', $sperimentazione) }}" class="rounded-md bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-200 dark:bg-slate-700/50 dark:text-slate-300 dark:hover:bg-slate-700">
                                             Apri &rarr;
                                         </a>

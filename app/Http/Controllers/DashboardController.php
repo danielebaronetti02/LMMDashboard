@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Sperimentazione;
-use App\Models\UploadedDatabase; // Aggiungi questa riga per importare il modello
+use App\Models\UploadedDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 

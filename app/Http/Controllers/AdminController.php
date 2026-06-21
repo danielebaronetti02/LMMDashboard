@@ -5,7 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash; // <-- Necessario per cifrare la password
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
 
 class AdminController extends Controller
 {
@@ -58,24 +59,38 @@ class AdminController extends Controller
         return view('admin.create');
     }
 
-    // SALVA IL NUOVO UTENTE
+    // SALVA IL NUOVO UTENTE (Con validazione d'acciaio in Italiano)
     public function store(Request $request)
     {
         abort_unless(Auth::user()->role === 'admin', 403);
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
-            'password' => ['required', 'string', 'min:8'],
-            'role' => ['required', 'in:admin,docente'],
+            'name'     => ['required', 'string', 'max:255'],
+            'email'    => ['required', 'string', 'email', 'max:255', 'unique:users'],
+            'password' => ['required', 'confirmed', Password::min(8)
+                ->mixedCase()
+                ->numbers()
+                ->symbols()
+            ],
+            'role'     => ['required', 'in:admin,docente'],
+        ], [
+            'name.required'      => 'Il nome è obbligatorio.',
+            'email.required'     => 'L\'indirizzo email è obbligatorio.',
+            'email.unique'       => 'Questa email è già associata a un altro account.',
+            'password.required'  => 'La password è obbligatoria.',
+            'password.confirmed' => 'La password di conferma non coincide.',
+            'password.min'       => 'La password deve contenere almeno 8 caratteri.',
+            'password.mixed'     => 'La password deve contenere sia lettere maiuscole che minuscole.',
+            'password.numbers'   => 'La password deve contenere almeno un numero.',
+            'password.symbols'   => 'La password deve contenere almeno un simbolo speciale (es. @, #, !, ?).',
+            'role.required'      => 'Seleziona un ruolo per l\'utente.',
         ]);
 
-        // Crea l'utente. Essendo creato dall'admin, lo facciamo nascere già approvato
         User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'password' => Hash::make($validated['password']),
-            'role' => $validated['role'],
+            'name'        => $validated['name'],
+            'email'       => $validated['email'],
+            'password'    => Hash::make($validated['password']),
+            'role'        => $validated['role'],
             'is_approved' => true,
         ]);
 

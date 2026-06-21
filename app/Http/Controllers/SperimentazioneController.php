@@ -21,11 +21,12 @@ class SperimentazioneController extends Controller
 
         // Recupera le sperimentazioni condivise con il docente da altri
         $sperimentazioniCondivise = $user->sperimentazioniCondivise()
+            ->with('owner')
             ->orderBy('created_at', 'desc')
             ->get();
 
         return view('sperimentazioni.index', [
-            'sperimentazioniCreate' => $sperimentazioniCreate,
+            'sperimentazioniCreate'    => $sperimentazioniCreate,
             'sperimentazioniCondivise' => $sperimentazioniCondivise,
         ]);
     }

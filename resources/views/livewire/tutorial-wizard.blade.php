@@ -72,9 +72,9 @@
                             </svg>
                         </div>
                         <h3 class="text-2xl font-bold text-slate-900 dark:text-white">3. Esporta e Scarica 📊</h3>
-                        <p class="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                            Vuoi analizzare solo alcune risposte del modello linguistico? Metti la <strong>spunta (checkbox)</strong> accanto ai singoli messaggi nella chat e clicca su <strong>Esporta Selezionati (JSON)</strong>.<br><br>
-                            Inoltre, dopo aver salvato la valutazione definitiva, si attiverà il tasto rosso <strong>Scarica PDF Valutazione</strong> per ottenere un verbale impaginato pronto per la stampa o l'archiviazione.
+                        <p class="text-sm text-slate-500 dark:text-slate-400 leading-relaxed text-center">
+                            Vuoi isolare specifici passaggi del dialogo? Metti la <strong>spunta (checkbox)</strong> accanto alle unità di dialogo rilevanti nella chat e clicca su <strong>Esporta Selezionati (JSON)</strong> per salvarle.<br><br>
+                            Inoltre, dopo aver salvato la valutazione definitiva, si attiverà il tasto rosso <strong>Scarica PDF Valutazione</strong> per ottenere la valutazione definitiva impaginata, pronta per la stampa o l'archiviazione.
                         </p>
                     </div>
                 </div>
@@ -112,4 +112,4 @@
             </div>
         </div>
     </div>
-</div>
+</div>  

@@ -32,7 +32,6 @@ class WebuiImportService
         $this->validateCompatibility($pdo);
 
         DB::transaction(function () use ($pdo, $uploadedDatabase) {
-            // ELIMINATO: $this->clearPreviousImport($uploadedDatabase); -> Non distruggiamo più i vecchi dati!
             $this->importStudentsAndChats($pdo, $uploadedDatabase);
         });
     }
@@ -72,16 +71,15 @@ class WebuiImportService
         ")->fetchAll(PDO::FETCH_ASSOC);
 
         foreach ($users as $user) {
-            // FIX: Usiamo updateOrCreate per preservare gli studenti esistenti
             $student = ImportedStudent::updateOrCreate(
                 [
                     'uploaded_database_id' => $uploadedDatabase->id,
-                    'external_user_id' => $user['id'],
+                    'external_user_id'     => $user['id'],
                 ],
                 [
                     'anonymous_id' => $this->makeAnonymousId($user),
-                    'name' => $user['name'] ?? null,
-                    'email' => $user['email'] ?? null,
+                    'name'         => $user['name'] ?? null,
+                    'email'        => $user['email'] ?? null,
                 ]
             );
 
@@ -107,90 +105,282 @@ class WebuiImportService
         ImportedStudent $student,
         array $chatRow
     ): void {
-
         $chatJson = json_decode($chatRow['chat'] ?? '{}', true);
+
+        if (! is_array($chatJson)) {
+            $chatJson = [];
+        }
+
         $messages = $chatJson['history']['messages'] ?? [];
-        $orderedMessages = collect($messages)->sortBy(fn ($m) => $m['timestamp'] ?? 0)->values();
+
+        $orderedMessages = collect($messages)
+            ->sortBy(fn ($m) => $m['timestamp'] ?? 0)
+            ->values();
+
         $modelName = $chatJson['models'][0] ?? null;
 
-        $firstTimestamp = $orderedMessages->min(fn ($m) => $m['timestamp'] ?? null);
-        $lastTimestamp = $orderedMessages->max(fn ($m) => $m['timestamp'] ?? null);
-        $studentMessages = $orderedMessages->where('role', 'user');
+        $firstTimestamp = $orderedMessages
+            ->pluck('timestamp')
+            ->filter(fn ($timestamp) => $timestamp !== null)
+            ->min();
 
-        $totalStudentTokens = $studentMessages->sum(function ($message) {
-            return $this->extractTokens($message);
-        });
+        $lastTimestamp = $orderedMessages
+            ->pluck('timestamp')
+            ->filter(fn ($timestamp) => $timestamp !== null)
+            ->max();
 
-        $totalTokens = $orderedMessages->sum(function ($message) {
-            return $this->extractTokens($message);
-        });
+        $studentMessages = $orderedMessages
+            ->filter(fn ($m) => ($m['role'] ?? '') === 'user')
+            ->values();
 
-        // FIX: Usiamo firstOrNew. Se la chat esiste già, aggiorniamo solo i dati senza toccare lo status o le valutazioni
+        $assistantMessages = $orderedMessages
+            ->filter(fn ($m) => ($m['role'] ?? '') === 'assistant')
+            ->values();
+
+        $totalStudentInteractions = $studentMessages->count();
+
+        $questionMessagesCount = $studentMessages
+            ->filter(fn ($m) => $this->isQuestion($this->cleanMessageContent($m['content'] ?? '') ?? ''))
+            ->count();
+
+        $nonQuestionMessagesCount = max(0, $totalStudentInteractions - $questionMessagesCount);
+
+        /*
+         |--------------------------------------------------------------------------
+         | Token presi dal database OpenWebUI
+         |--------------------------------------------------------------------------
+         | Nei messaggi assistant OpenWebUI salva usage:
+         | - input_tokens / prompt_tokens
+         | - output_tokens / completion_tokens
+         | - total_tokens
+         |
+         | NON bisogna sommare prompt_tokens come token utente,
+         | perché contiene prompt di sistema + cronologia + contesto.
+         */
+
+        $assistantTokenMap = $this->calculateAssistantTokenMap($orderedMessages);
+        $studentTokenMap = $this->calculateStudentTokenMapFromPromptDeltas($orderedMessages);
+
+        $totalAssistantTokens = array_sum($assistantTokenMap);
+        $totalStudentTokens = array_sum($studentTokenMap);
+
+        $totalConversationTokens = $totalStudentTokens + $totalAssistantTokens;
+
         $importedChat = ImportedChat::firstOrNew([
             'uploaded_database_id' => $uploadedDatabase->id,
-            'external_chat_id' => $chatRow['id'],
+            'external_chat_id'     => $chatRow['id'],
         ]);
+
+        $isBrandNewChat = ! $importedChat->exists;
 
         $importedChat->fill([
-            'imported_student_id' => $student->id,
-            'title' => $chatRow['title'] ?? null,
-            'model_name' => $modelName,
-            'started_at' => $firstTimestamp ? Carbon::createFromTimestamp($firstTimestamp) : null,
-            'ended_at' => $lastTimestamp ? Carbon::createFromTimestamp($lastTimestamp) : null,
-            'total_seconds' => $firstTimestamp && $lastTimestamp ? $lastTimestamp - $firstTimestamp : 0,
-            'total_student_interactions' => $studentMessages->count(),
-            'question_messages_count' => $studentMessages->filter(fn ($m) => str_contains($m['content'] ?? '', '?'))->count(),
-            'non_question_messages_count' => $studentMessages->count(),
-            'total_student_tokens' => $totalStudentTokens,
-            'total_tokens' => $totalTokens,
+            'imported_student_id'         => $student->id,
+            'title'                       => $chatRow['title'] ?? null,
+            'model_name'                  => $modelName,
+            'started_at'                  => $firstTimestamp ? Carbon::createFromTimestamp($firstTimestamp) : null,
+            'ended_at'                    => $lastTimestamp ? Carbon::createFromTimestamp($lastTimestamp) : null,
+            'total_seconds'               => $firstTimestamp && $lastTimestamp ? $lastTimestamp - $firstTimestamp : 0,
+
+            'total_student_interactions'  => $totalStudentInteractions,
+            'question_messages_count'     => $questionMessagesCount,
+            'non_question_messages_count' => $nonQuestionMessagesCount,
+
+            'total_student_tokens'        => $totalStudentTokens,
+            'total_tokens'                => $totalConversationTokens,
         ]);
 
-        // Imposta lo stato iniziale SOLO se la chat è nuova (mai importata prima)
-        if (! $importedChat->exists) {
+        if ($isBrandNewChat) {
             $importedChat->evaluation_status = 'non_valutata';
         }
 
         $importedChat->save();
 
+        $messagesBatch = [];
+        $now = now()->format('Y-m-d H:i:s');
+
         foreach ($orderedMessages as $index => $message) {
             $cleanContent = $this->cleanMessageContent($message['content'] ?? null);
-
-            // Creiamo un ID sicuro nel caso il messaggio di WebUI non ce l'abbia, per evitare duplicati
             $messageExternalId = $message['id'] ?? 'msg_index_' . $index;
+            $role = $message['role'] ?? 'unknown';
 
-            // FIX: Usiamo updateOrCreate per preservare i messaggi e le spunte dell'export
-            ImportedMessage::updateOrCreate(
-                [
-                    'imported_chat_id' => $importedChat->id,
-                    'external_message_id' => $messageExternalId,
-                ],
-                [
-                    'parent_external_message_id' => $message['parentId'] ?? null,
-                    'role' => $message['role'] ?? 'unknown',
-                    'content' => $cleanContent,
-                    'sent_at' => isset($message['timestamp'])
-                        ? Carbon::createFromTimestamp($message['timestamp'])
-                        : null,
-                    'position' => $index + 1,
-                    'token_estimate' => $this->extractTokens($message),
-                    'has_question' => str_contains($cleanContent ?? '', '?'),
-                ]
-            );
+            if ($role === 'assistant') {
+                $msgTokenCount = $assistantTokenMap[$messageExternalId] ?? $this->extractCompletionTokens($message);
+            } elseif ($role === 'user') {
+                $msgTokenCount = $studentTokenMap[$messageExternalId] ?? 0;
+            } else {
+                $msgTokenCount = 0;
+            }
+
+            $sentAt = isset($message['timestamp'])
+                ? Carbon::createFromTimestamp($message['timestamp'])->format('Y-m-d H:i:s')
+                : null;
+
+            $messagesBatch[] = [
+                'imported_chat_id'           => $importedChat->id,
+                'external_message_id'        => $messageExternalId,
+                'parent_external_message_id' => $message['parentId'] ?? null,
+                'role'                       => $role,
+                'content'                    => $cleanContent,
+                'sent_at'                    => $sentAt,
+                'position'                   => $index + 1,
+                'token_estimate'             => $msgTokenCount,
+                'has_question'               => $role === 'user' && $this->isQuestion($cleanContent ?? ''),
+                'created_at'                 => $now,
+                'updated_at'                 => $now,
+            ];
+        }
+
+        if (empty($messagesBatch)) {
+            return;
+        }
+
+        if ($isBrandNewChat) {
+            foreach (array_chunk($messagesBatch, 500) as $chunk) {
+                ImportedMessage::insert($chunk);
+            }
+        } else {
+            foreach ($messagesBatch as $item) {
+                ImportedMessage::updateOrCreate(
+                    [
+                        'imported_chat_id'    => $item['imported_chat_id'],
+                        'external_message_id' => $item['external_message_id'],
+                    ],
+                    $item
+                );
+            }
         }
     }
 
-    private function extractTokens(array $message): int
+    private function calculateAssistantTokenMap($orderedMessages): array
     {
-        return $message['tokens']
-            ?? $message['token']
-            ?? $message['usage']['total_tokens']
-            ?? $message['usage']['tokens']
-            ?? 0;
+        $tokenMap = [];
+
+        foreach ($orderedMessages as $message) {
+            if (($message['role'] ?? '') !== 'assistant') {
+                continue;
+            }
+
+            $messageId = $message['id'] ?? null;
+
+            if (! $messageId) {
+                continue;
+            }
+
+            $tokenMap[$messageId] = $this->extractCompletionTokens($message);
+        }
+
+        return $tokenMap;
+    }
+
+    private function calculateStudentTokenMapFromPromptDeltas($orderedMessages): array
+    {
+        $tokenMap = [];
+
+        $previousPromptTokens = null;
+        $previousAssistantOutputTokens = 0;
+
+        foreach ($orderedMessages as $message) {
+            if (($message['role'] ?? '') !== 'assistant') {
+                continue;
+            }
+
+            $currentPromptTokens = $this->extractPromptTokens($message);
+            $currentAssistantOutputTokens = $this->extractCompletionTokens($message);
+
+            /*
+             |--------------------------------------------------------------------------
+             | Calcolo token studente
+             |--------------------------------------------------------------------------
+             | Il prompt del messaggio assistant corrente contiene:
+             | - prompt precedente
+             | - risposta assistant precedente
+             | - nuovo messaggio user
+             |
+             | Quindi:
+             | token user ≈ input_attuale - input_precedente - output_assistant_precedente
+             |
+             | Non usiamo una stima dal testo: usiamo solo i valori token salvati nel DB.
+             */
+
+            if ($previousPromptTokens !== null) {
+                $studentTokens = max(
+                    0,
+                    $currentPromptTokens - $previousPromptTokens - $previousAssistantOutputTokens
+                );
+
+                $parentUserMessageId = $message['parentId'] ?? null;
+
+                if ($parentUserMessageId) {
+                    $tokenMap[$parentUserMessageId] = ($tokenMap[$parentUserMessageId] ?? 0) + $studentTokens;
+                }
+            }
+
+            $previousPromptTokens = $currentPromptTokens;
+            $previousAssistantOutputTokens = $currentAssistantOutputTokens;
+        }
+
+        return $tokenMap;
+    }
+
+    private function extractPromptTokens(array $message): int
+    {
+        $usage = $this->getUsage($message);
+
+        return (int) (
+            $usage['input_tokens']
+            ?? $usage['prompt_tokens']
+            ?? $usage['prompt_eval_count']
+            ?? data_get($message, 'info.usage.input_tokens')
+            ?? data_get($message, 'info.usage.prompt_tokens')
+            ?? data_get($message, 'info.prompt_eval_count')
+            ?? 0
+        );
+    }
+
+    private function extractCompletionTokens(array $message): int
+    {
+        $usage = $this->getUsage($message);
+
+        return (int) (
+            $usage['output_tokens']
+            ?? $usage['completion_tokens']
+            ?? $usage['eval_count']
+            ?? data_get($message, 'info.usage.output_tokens')
+            ?? data_get($message, 'info.usage.completion_tokens')
+            ?? data_get($message, 'info.eval_count')
+            ?? 0
+        );
+    }
+
+    private function getUsage(array $message): array
+    {
+        $usage = $message['usage'] ?? data_get($message, 'info.usage');
+
+        if (is_string($usage)) {
+            $decoded = json_decode($usage, true);
+
+            return is_array($decoded) ? $decoded : [];
+        }
+
+        return is_array($usage) ? $usage : [];
+    }
+
+    private function isQuestion(?string $content): bool
+    {
+        $content = trim((string) $content);
+
+        if ($content === '') {
+            return false;
+        }
+
+        return str_contains($content, '?');
     }
 
     private function cleanMessageContent(?string $content): ?string
     {
-        if ($content === null) return null;
+        if ($content === null) {
+            return null;
+        }
 
         $content = preg_replace(
             '/<details\s+type=["\']reasoning["\'][^>]*>.*?<\/details>/is',
@@ -206,8 +396,14 @@ class WebuiImportService
 
     private function makeAnonymousId(array $user): string
     {
-        if (! empty($user['name'])) return $user['name'];
-        if (! empty($user['email'])) return explode('@', $user['email'])[0];
+        if (! empty($user['name'])) {
+            return $user['name'];
+        }
+
+        if (! empty($user['email'])) {
+            return explode('@', $user['email'])[0];
+        }
+
         return $user['id'];
     }
 }

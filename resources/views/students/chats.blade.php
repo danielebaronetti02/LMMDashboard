@@ -9,18 +9,14 @@
                 </h1>
 
                 <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
-                    {{-- CLEAN CODE: Uso dell'Accessor --}}
-                    {{ $student->display_name }}
-                    —
-                    {{ $student->email ?: 'Email non disponibile' }}
+                    {{ $student->display_name }} — {{ $student->email ?: 'Email non disponibile' }}
                 </p>
             </div>
 
-            <a
-                href="{{ route('dashboard') }}"
-                class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700/50"
-            >
-                Torna alla dashboard
+            {{-- IL TASTO TORNA INDIETRO (Ora riceve la variabile dal Controller) --}}
+            <a href="{{ route('sperimentazioni.show', $sperimentazioneId) }}"
+               class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 shadow-sm">
+                ← Torna alla lista studenti
             </a>
         </div>
 
@@ -38,9 +34,9 @@
                             <th class="px-4 py-3">Modello</th>
                             <th class="px-4 py-3">Stato valutazione</th>
                             <th class="px-4 py-3">Tempo totale</th>
-                            <th class="px-4 py-3">Interazioni utente</th>
+                            <th class="px-4 py-3">Interazioni</th>
                             <th class="px-4 py-3">Domande</th>
-                            <th class="px-4 py-3">Messaggi senza domanda</th>
+                            <th class="px-4 py-3">Senza domanda</th>
                             <th class="px-4 py-3">Token utente</th>
                             <th class="px-4 py-3">Token totali</th>
                         </tr>
@@ -50,10 +46,7 @@
                         @forelse ($student->chats as $chat)
                             <tr class="transition hover:bg-slate-50 dark:hover:bg-slate-700/50">
                                 <td class="min-w-56 px-4 py-3 font-medium">
-                                    <a
-                                        href="{{ route('chats.show', $chat) }}"
-                                        class="text-slate-900 transition hover:text-blue-600 hover:underline dark:text-slate-100 dark:hover:text-blue-400"
-                                    >
+                                    <a href="{{ route('chats.show', $chat) }}" class="text-slate-900 transition hover:text-blue-600 hover:underline dark:text-slate-100 dark:hover:text-blue-400">
                                         {{ $chat->title ?: 'Chat senza titolo' }}
                                     </a>
                                 </td>
@@ -63,50 +56,23 @@
                                 </td>
 
                                 <td class="px-4 py-3 whitespace-nowrap">
-                                    {{-- CLEAN CODE: Richiamo del metodo dal Modello anziché avere blocchi PHP nella vista --}}
-                                    @php
-                                        $myStatus = $chat->evaluationStatusFor(auth()->id());
-                                    @endphp
+                                    @php $myStatus = $chat->evaluationStatusFor(auth()->id()); @endphp
 
                                     @if ($myStatus === 'valutata')
-                                        <span class="inline-block whitespace-nowrap rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700 dark:bg-green-900/50 dark:text-green-300">
-                                            Valutata
-                                        </span>
+                                        <span class="inline-block rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700 dark:bg-green-900/50 dark:text-green-300">Valutata</span>
                                     @elseif ($myStatus === 'bozza')
-                                        <span class="inline-block whitespace-nowrap rounded-full bg-yellow-50 px-3 py-1 text-xs font-semibold text-yellow-700 dark:bg-yellow-900/50 dark:text-yellow-300">
-                                            Valutazione incompleta
-                                        </span>
+                                        <span class="inline-block rounded-full bg-yellow-50 px-3 py-1 text-xs font-semibold text-yellow-700 dark:bg-yellow-900/50 dark:text-yellow-300">Incompleta</span>
                                     @else
-                                        <span class="inline-block whitespace-nowrap rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-700/50 dark:text-slate-300">
-                                            Non valutata
-                                        </span>
+                                        <span class="inline-block rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-700/50 dark:text-slate-300">Non valutata</span>
                                     @endif
                                 </td>
 
-                                <td class="px-4 py-3 text-slate-700 dark:text-slate-300">
-                                    {{-- CLEAN CODE: Accessor Formatted Time --}}
-                                    {{ $chat->formatted_time }}
-                                </td>
-
-                                <td class="px-4 py-3 text-slate-700 dark:text-slate-300">
-                                    {{ $chat->total_student_interactions }}
-                                </td>
-
-                                <td class="px-4 py-3 text-slate-700 dark:text-slate-300">
-                                    {{ $chat->question_messages_count }}
-                                </td>
-
-                                <td class="px-4 py-3 text-slate-700 dark:text-slate-300">
-                                    {{ $chat->non_question_messages_count }}
-                                </td>
-
-                                <td class="px-4 py-3 text-slate-700 dark:text-slate-300">
-                                    {{ $chat->total_student_tokens }}
-                                </td>
-
-                                <td class="px-4 py-3 text-slate-700 dark:text-slate-300">
-                                    {{ $chat->total_tokens }}
-                                </td>
+                                <td class="px-4 py-3 text-slate-700 dark:text-slate-300">{{ $chat->formatted_time }}</td>
+                                <td class="px-4 py-3 text-slate-700 dark:text-slate-300">{{ $chat->total_student_interactions }}</td>
+                                <td class="px-4 py-3 text-slate-700 dark:text-slate-300">{{ $chat->question_messages_count }}</td>
+                                <td class="px-4 py-3 text-slate-700 dark:text-slate-300">{{ $chat->non_question_messages_count }}</td>
+                                <td class="px-4 py-3 text-slate-700 dark:text-slate-300">{{ $chat->total_student_tokens }}</td>
+                                <td class="px-4 py-3 text-slate-700 dark:text-slate-300">{{ $chat->total_tokens }}</td>
                             </tr>
                         @empty
                             <tr>
@@ -120,9 +86,9 @@
             </div>
         </div>
 
-        {{-- Sezione Prompt --}}
-        <div class="mt-6">
-            <livewire:student-prompt-manager :student-id="$student->id" />
+        {{-- SEZIONE VALUTAZIONE GLOBALE (Livewire) --}}
+        <div class="mt-10 pt-6 border-t-2 border-slate-200 dark:border-slate-700">
+            <livewire:student-global-evaluator :student-id="$student->id" />
         </div>
 
     </div>

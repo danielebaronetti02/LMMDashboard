@@ -3,41 +3,79 @@
 namespace App\Http\Controllers;
 
 use App\Models\ImportedStudent;
+use App\Models\StudentEvaluation;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Auth;
 
 class StudentController extends Controller
 {
-    public function chats(ImportedStudent $student)
+    // ================= BUTTAFUORI DI SICUREZZA (Condiviso) =================
+    private function checkAccess(ImportedStudent $student): void
     {
-        // CONTROLLO DI SICUREZZA
-        // 1. Carichiamo le relazioni necessarie
         $student->load('uploadedDatabase');
-        $database = $student->uploadedDatabase;
+        abort_unless($student->uploadedDatabase, 404, 'Dati studente incompleti.');
 
-        // 2. Troviamo la sperimentazione collegata
-        $sperimentazione = \App\Models\Sperimentazione::findOrFail($database->sperimentazione_id);
+        $sperimentazione = \App\Models\Sperimentazione::findOrFail($student->uploadedDatabase->sperimentazione_id);
 
-        // 3. Controlliamo i permessi (Proprietario o Invitato)
-        $isOwner = $sperimentazione->user_id === \Illuminate\Support\Facades\Auth::id();
-        $isShared = $sperimentazione->sharedWith()->where('users.id', \Illuminate\Support\Facades\Auth::id())->exists();
+        $isOwner = $sperimentazione->user_id === Auth::id();
+        $isShared = $sperimentazione->sharedWith()->where('users.id', Auth::id())->exists();
 
-        // 4. Se non è nessuno dei due, blocca l'accesso
         abort_unless(
             $isOwner || $isShared,
             403,
-            'Accesso negato: non hai il permesso di visualizzare le chat di questo studente.'
+            'Accesso negato: non hai il permesso di visualizzare questo studente.'
         );
+    }
 
-        // Carica il prompt e le chat ordinate dalla più recente
+    // 1. PAGINA LISTA CHAT STUDENTE
+    // 1. PAGINA LISTA CHAT STUDENTE
+    public function chats(ImportedStudent $student)
+    {
+        $this->checkAccess($student);
+
+        // Precarichiamo anche uploadedDatabase per sapere a quale Sperimentazione appartiene!
         $student->load([
+            'uploadedDatabase',
             'prompt',
             'chats' => function ($query) {
                 $query->orderByDesc('started_at');
             },
         ]);
 
+        $sperimentazioneId = $student->uploadedDatabase->sperimentazione_id;
+
         return view('students.chats', [
-            'student' => $student,
+            'student'           => $student,
+            'sperimentazioneId' => $sperimentazioneId, // <--- ORA LA VISTA SA CHI È!
         ]);
+    }
+
+
+    // 2. GENERAZIONE DEL PDF
+    public function downloadGlobalEvaluationPdf(ImportedStudent $student)
+    {
+        $this->checkAccess($student);
+
+        $student->load(['chats.evaluations']);
+
+        // Prende la valutazione attuale o crea un "guscio" vuoto pronto per la stampa
+        $globalEval = StudentEvaluation::with('teacher')
+            ->where('imported_student_id', $student->id)
+            ->where('evaluated_by', Auth::id())
+            ->firstOrCreate([
+                'imported_student_id' => $student->id,
+                'evaluated_by'        => Auth::id(),
+            ]);
+
+        $pdf = Pdf::loadView('pdf.student-global-evaluation', [
+            'student'    => $student,
+            'globalEval' => $globalEval,
+            'chats'      => $student->chats,
+            'teacher'    => Auth::user(),
+        ]);
+
+        $safeName = str($student->display_name ?? 'studente')->slug('_');
+
+        return $pdf->download("scheda_valutazione_{$student->id}_{$safeName}.pdf");
     }
 }

@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\User; // <-- AGGIUNTO: Importa il modello User
+use App\Models\User; 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash; // <-- AGGIUNTO: Importa la facciata Hash per le password
+use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
 {
