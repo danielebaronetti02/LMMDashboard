@@ -16,6 +16,9 @@ class WebuiImportService
 {
     public function import(UploadedDatabase $uploadedDatabase): void
     {
+        @set_time_limit(600);
+        @ini_set('memory_limit', '1024M');
+
         $path = Storage::path($uploadedDatabase->stored_path);
 
         if (! file_exists($path)) {
@@ -133,10 +136,6 @@ class WebuiImportService
             ->filter(fn ($m) => ($m['role'] ?? '') === 'user')
             ->values();
 
-        $assistantMessages = $orderedMessages
-            ->filter(fn ($m) => ($m['role'] ?? '') === 'assistant')
-            ->values();
-
         $totalStudentInteractions = $studentMessages->count();
 
         $questionMessagesCount = $studentMessages
@@ -147,23 +146,30 @@ class WebuiImportService
 
         /*
          |--------------------------------------------------------------------------
-         | Token presi dal database OpenWebUI
+         | CALCOLO TOKEN GENERICO
          |--------------------------------------------------------------------------
-         | Nei messaggi assistant OpenWebUI salva usage:
-         | - input_tokens / prompt_tokens
-         | - output_tokens / completion_tokens
-         | - total_tokens
+         | Questo metodo funziona meglio con database OpenWebUI diversi:
          |
-         | NON bisogna sommare prompt_tokens come token utente,
-         | perché contiene prompt di sistema + cronologia + contesto.
+         | - webui(1): prompt_tokens spesso contiene anche contesto/prompt di sistema.
+         | - webui(2): prompt_tokens può rappresentare l'input reale dell'utente.
+         |
+         | Non stimiamo i token dal testo: usiamo solo i valori presenti nel DB.
          */
+        $tokenData = $this->calculateGenericTokenData($orderedMessages);
 
-        $assistantTokenMap = $this->calculateAssistantTokenMap($orderedMessages);
-        $studentTokenMap = $this->calculateStudentTokenMapFromPromptDeltas($orderedMessages);
+        $studentTokenMap = $tokenData['student_token_map'];
+        $assistantTokenMap = $tokenData['assistant_token_map'];
 
-        $totalAssistantTokens = array_sum($assistantTokenMap);
-        $totalStudentTokens = array_sum($studentTokenMap);
+        $totalStudentTokens = $tokenData['student_tokens'];
+        $totalAssistantTokens = $tokenData['assistant_tokens'];
 
+        /*
+         * Totale mostrato in dashboard:
+         * token utente ricavati dal DB + token generati dall'assistente.
+         *
+         * Non usiamo la somma secca di tutti i prompt_tokens, perché nelle chat lunghe
+         * conterebbe più volte il contesto.
+         */
         $totalConversationTokens = $totalStudentTokens + $totalAssistantTokens;
 
         $importedChat = ImportedChat::firstOrNew([
@@ -251,9 +257,51 @@ class WebuiImportService
         }
     }
 
-    private function calculateAssistantTokenMap($orderedMessages): array
+    private function calculateGenericTokenData($orderedMessages): array
     {
-        $tokenMap = [];
+        $studentTokenMap = [];
+        $assistantTokenMap = [];
+
+        $totalAssistantTokens = 0;
+        $totalApiTokens = 0;
+
+        /*
+         |--------------------------------------------------------------------------
+         | PASSO 1: token diretti sui messaggi user
+         |--------------------------------------------------------------------------
+         | Se una versione di OpenWebUI salva i token direttamente sul messaggio user,
+         | usiamo quelli. Sono la fonte migliore.
+         */
+        foreach ($orderedMessages as $message) {
+            if (($message['role'] ?? '') !== 'user') {
+                continue;
+            }
+
+            $messageId = $message['id'] ?? null;
+
+            if (! $messageId) {
+                continue;
+            }
+
+            $directUserTokens = $this->extractDirectUserTokens($message);
+
+            if ($directUserTokens > 0) {
+                $studentTokenMap[$messageId] = $directUserTokens;
+            }
+        }
+
+        /*
+         |--------------------------------------------------------------------------
+         | PASSO 2: token salvati nei messaggi assistant
+         |--------------------------------------------------------------------------
+         | In OpenWebUI i valori reali sono quasi sempre dentro assistant.usage:
+         |
+         | - prompt_tokens / input_tokens
+         | - completion_tokens / output_tokens
+         | - total_tokens
+         */
+        $previousPromptTokens = null;
+        $previousAssistantCompletionTokens = 0;
 
         foreach ($orderedMessages as $message) {
             if (($message['role'] ?? '') !== 'assistant') {
@@ -266,60 +314,124 @@ class WebuiImportService
                 continue;
             }
 
-            $tokenMap[$messageId] = $this->extractCompletionTokens($message);
-        }
+            $promptTokens = $this->extractPromptTokens($message);
+            $completionTokens = $this->extractCompletionTokens($message);
+            $apiTotalTokens = $this->extractTotalTokens($message);
 
-        return $tokenMap;
-    }
-
-    private function calculateStudentTokenMapFromPromptDeltas($orderedMessages): array
-    {
-        $tokenMap = [];
-
-        $previousPromptTokens = null;
-        $previousAssistantOutputTokens = 0;
-
-        foreach ($orderedMessages as $message) {
-            if (($message['role'] ?? '') !== 'assistant') {
-                continue;
+            if ($apiTotalTokens <= 0) {
+                $apiTotalTokens = $promptTokens + $completionTokens;
             }
 
-            $currentPromptTokens = $this->extractPromptTokens($message);
-            $currentAssistantOutputTokens = $this->extractCompletionTokens($message);
+            $assistantTokenMap[$messageId] = $completionTokens;
 
-            /*
-             |--------------------------------------------------------------------------
-             | Calcolo token studente
-             |--------------------------------------------------------------------------
-             | Il prompt del messaggio assistant corrente contiene:
-             | - prompt precedente
-             | - risposta assistant precedente
-             | - nuovo messaggio user
-             |
-             | Quindi:
-             | token user ≈ input_attuale - input_precedente - output_assistant_precedente
-             |
-             | Non usiamo una stima dal testo: usiamo solo i valori token salvati nel DB.
-             */
+            $totalAssistantTokens += $completionTokens;
+            $totalApiTokens += $apiTotalTokens;
 
-            if ($previousPromptTokens !== null) {
-                $studentTokens = max(
-                    0,
-                    $currentPromptTokens - $previousPromptTokens - $previousAssistantOutputTokens
-                );
+            $parentUserMessageId = $message['parentId'] ?? null;
 
-                $parentUserMessageId = $message['parentId'] ?? null;
+            if ($parentUserMessageId && empty($studentTokenMap[$parentUserMessageId])) {
+                /*
+                 |--------------------------------------------------------------------------
+                 | Caso A: primo turno
+                 |--------------------------------------------------------------------------
+                 | In webui(2), il primo prompt_tokens spesso è piccolo e rappresenta
+                 | bene il primo input utente.
+                 |
+                 | In webui(1), invece, può includere prompt di sistema/persona.
+                 */
+                if ($previousPromptTokens === null) {
+                    if ($this->firstPromptCanRepresentUserInput($promptTokens, $completionTokens)) {
+                        $studentTokenMap[$parentUserMessageId] = $promptTokens;
+                    }
+                } else {
+                    /*
+                     |--------------------------------------------------------------------------
+                     | Caso B: DB cumulativo classico
+                     |--------------------------------------------------------------------------
+                     | token nuovo utente =
+                     | prompt corrente - prompt precedente - output assistant precedente
+                     */
+                    $classicDelta = $promptTokens - $previousPromptTokens - $previousAssistantCompletionTokens;
 
-                if ($parentUserMessageId) {
-                    $tokenMap[$parentUserMessageId] = ($tokenMap[$parentUserMessageId] ?? 0) + $studentTokens;
+                    if ($classicDelta > 0) {
+                        $studentTokenMap[$parentUserMessageId] = $classicDelta;
+                    } else {
+                        /*
+                         |--------------------------------------------------------------------------
+                         | Caso C: fallback per modelli cloud/reasoning
+                         |--------------------------------------------------------------------------
+                         | Alcuni modelli cloud non reinseriscono tutto l'output precedente
+                         | nel prompt successivo, quindi il delta classico può diventare negativo.
+                         */
+                        $promptGrowth = $promptTokens - $previousPromptTokens;
+
+                        if ($promptGrowth > 0) {
+                            $studentTokenMap[$parentUserMessageId] = $promptGrowth;
+                        }
+                    }
                 }
             }
 
-            $previousPromptTokens = $currentPromptTokens;
-            $previousAssistantOutputTokens = $currentAssistantOutputTokens;
+            $previousPromptTokens = $promptTokens;
+            $previousAssistantCompletionTokens = $completionTokens;
         }
 
-        return $tokenMap;
+        $totalStudentTokens = array_sum($studentTokenMap);
+
+        return [
+            'student_tokens'      => $totalStudentTokens,
+            'assistant_tokens'    => $totalAssistantTokens,
+            'api_total_tokens'    => $totalApiTokens,
+            'student_token_map'   => $studentTokenMap,
+            'assistant_token_map' => $assistantTokenMap,
+        ];
+    }
+
+    private function firstPromptCanRepresentUserInput(int $promptTokens, int $completionTokens): bool
+    {
+        if ($promptTokens <= 0) {
+            return false;
+        }
+
+        /*
+         * Primo prompt piccolo: tipico dei DB webui(2) cloud.
+         */
+        if ($promptTokens <= 180) {
+            return true;
+        }
+
+        /*
+         * Se l'output è molto grande e il prompt è relativamente piccolo,
+         * il prompt probabilmente è quasi tutto input utente.
+         */
+        if ($completionTokens > 0 && $promptTokens <= (int) ceil($completionTokens * 0.10)) {
+            return true;
+        }
+
+        /*
+         * Primo prompt alto: probabilmente contiene anche prompt di sistema,
+         * contesto o impostazioni del personaggio/modello.
+         */
+        return false;
+    }
+
+    private function extractDirectUserTokens(array $message): int
+    {
+        $usage = $this->getUsage($message);
+
+        return (int) (
+            $message['tokens']
+            ?? $message['token']
+            ?? $message['token_estimate']
+            ?? $usage['tokens']
+            ?? $usage['total_tokens']
+            ?? data_get($message, 'info.tokens')
+            ?? data_get($message, 'info.token')
+            ?? data_get($message, 'info.token_estimate')
+            ?? data_get($message, 'info.usage.tokens')
+            ?? data_get($message, 'info.usage.total_tokens')
+            ?? 0
+        );
     }
 
     private function extractPromptTokens(array $message): int
@@ -348,6 +460,17 @@ class WebuiImportService
             ?? data_get($message, 'info.usage.output_tokens')
             ?? data_get($message, 'info.usage.completion_tokens')
             ?? data_get($message, 'info.eval_count')
+            ?? 0
+        );
+    }
+
+    private function extractTotalTokens(array $message): int
+    {
+        $usage = $this->getUsage($message);
+
+        return (int) (
+            $usage['total_tokens']
+            ?? data_get($message, 'info.usage.total_tokens')
             ?? 0
         );
     }
