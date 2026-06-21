@@ -47,7 +47,6 @@ class StudentPromptManager extends Component
 
         $student = ImportedStudent::findOrFail($this->studentId);
 
-        // Estraiamo il testo e il nome file in base alla modalità selezionata
         $promptData = $this->extractPromptData();
 
         $this->prompt = StudentPrompt::updateOrCreate(
@@ -63,6 +62,8 @@ class StudentPromptManager extends Component
 
         $this->promptText = $this->prompt->prompt_text;
         $this->saved = true;
+
+        $this->dispatch('prompt-saved');
     }
 
     public function render()

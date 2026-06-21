@@ -58,7 +58,7 @@ class StudentController extends Controller
 
         $student->load(['chats.evaluations']);
 
-        // Prende la valutazione attuale o crea un "guscio" vuoto pronto per la stampa
+        // Recupero la valutazione del docente loggato
         $globalEval = StudentEvaluation::with('teacher')
             ->where('imported_student_id', $student->id)
             ->where('evaluated_by', Auth::id())
@@ -67,11 +67,47 @@ class StudentController extends Controller
                 'evaluated_by'        => Auth::id(),
             ]);
 
+        // ================= LOGICA COMMISSIONE =================
+        $isOwner = false;
+        $colleaguesEvaluations = collect();
+
+        // Recuperiamo la sperimentazione dallo studente
+        $sperimentazione = \App\Models\Sperimentazione::find($student->uploadedDatabase->sperimentazione_id);
+
+        // Se l'utente loggato è il proprietario della sperimentazione
+        if ($sperimentazione && $sperimentazione->user_id === Auth::id()) {
+            $isOwner = true;
+
+            // Recuperiamo tutti i docenti che collaborano (escluso il proprietario stesso)
+            $colleagues = $sperimentazione->sharedWith()->where('users.id', '!=', Auth::id())->get();
+
+            foreach ($colleagues as $colleague) {
+                $cEval = StudentEvaluation::where('imported_student_id', $student->id)
+                    ->where('evaluated_by', $colleague->id)
+                    ->first();
+
+                // Se esiste una valutazione del collega, la aggiungiamo alla lista
+                if ($cEval) {
+                    $colleaguesEvaluations->push((object) [
+                        'teacher_name'    => $colleague->name,
+                        'has_started'     => true,
+                        'soft_avg'        => $cEval->soft_skills_avg ?? '-',
+                        'hard_avg'        => $cEval->hard_skills_avg ?? '-',
+                        'prompt_score'    => $cEval->prompt_score ?? '-',
+                        'feedback'        => $cEval->global_combined_feedback ?? null,
+                        'prompt_feedback' => $cEval->prompt_feedback ?? null,
+                    ]);
+                }
+            }
+        }
+
         $pdf = Pdf::loadView('pdf.student-global-evaluation', [
-            'student'    => $student,
-            'globalEval' => $globalEval,
-            'chats'      => $student->chats,
-            'teacher'    => Auth::user(),
+            'student'               => $student,
+            'globalEval'            => $globalEval,
+            'chats'                 => $student->chats,
+            'teacher'               => Auth::user(),
+            'isOwner'               => $isOwner,
+            'colleaguesEvaluations' => $colleaguesEvaluations,
         ]);
 
         $safeName = str($student->display_name ?? 'studente')->slug('_');

@@ -214,6 +214,37 @@
             color: #854d0e;
         }
 
+        /* Stili aggiuntivi per le card della commissione */
+        .colleague-card {
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-top: 3px solid #475569;
+            padding: 10px 12px;
+            margin-bottom: 14px;
+            border-radius: 4px;
+        }
+        .colleague-header {
+            font-weight: bold;
+            color: #0f172a;
+            font-size: 11px;
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 4px;
+            margin-bottom: 6px;
+        }
+        .colleague-scores {
+            font-size: 10px;
+            color: #334155;
+            margin-bottom: 6px;
+        }
+        .colleague-feedback {
+            font-size: 9px;
+            color: #475569;
+            background: #ffffff;
+            padding: 6px;
+            border: 1px solid #e2e8f0;
+            margin-top: 4px;
+        }
+
         .footer {
             margin-top: 35px;
             padding-top: 10px;
@@ -317,6 +348,14 @@
         </tr>
     </table>
 
+    {{-- ================= STAMPA DEL FEEDBACK SUL PROMPT ================= --}}
+    @if(!empty($globalEval->prompt_feedback))
+        <div class="section-title page-break-avoid">Giudizio sul Prompt di Sistema</div>
+        <div class="feedback-box page-break-avoid">
+            {{ $globalEval->prompt_feedback }}
+        </div>
+    @endif
+
     {{-- RIEPILOGO CHAT --}}
     <div class="section-title">2. Riepilogo sessioni di dialogo</div>
 
@@ -383,6 +422,50 @@
             @endforelse
         </tbody>
     </table>
+
+
+    {{-- ================= SEZIONE ESCLUSIVA COMMISSIONE (SOLO OWNER) ================= --}}
+    @if(isset($isOwner) && $isOwner && isset($colleaguesEvaluations) && $colleaguesEvaluations->isNotEmpty())
+
+        <div style="page-break-before: always;"></div>
+
+        <div class="section-title page-break-avoid">3. Valutazioni altri Docenti</div>
+
+        @foreach($colleaguesEvaluations as $colleague)
+            <div class="colleague-card page-break-avoid">
+                <div class="colleague-header">
+                    Docente. {{ $colleague->teacher_name }}
+                    <span style="float:right; font-weight:normal; font-size:9px; color: {{ $colleague->has_started ? '#166534' : '#64748b' }};">
+                        {{ $colleague->has_started ? 'Compilazione attiva' : 'Non Iniziato' }}
+                    </span>
+                </div>
+
+                @if($colleague->has_started)
+                    <div class="colleague-scores">
+                        <strong>Media Soft:</strong> {{ $colleague->soft_avg }}/30 &nbsp;|&nbsp;
+                        <strong>Media Hard:</strong> {{ $colleague->hard_avg }}/30 &nbsp;|&nbsp;
+                        <strong>Voto Prompt:</strong> {{ $colleague->prompt_score }}/30
+                    </div>
+
+                    @if(!empty($colleague->prompt_feedback))
+                        <div style="font-size: 9.5px; color:#4338ca; margin-bottom: 4px; font-style:italic;">
+                            <strong>Nota al Prompt:</strong> “{{ $colleague->prompt_feedback }}”
+                        </div>
+                    @endif
+
+                    @if(!empty($colleague->feedback))
+                        <div class="colleague-feedback">
+                            <strong>Sintesi conversazioni:</strong><br>
+                            {!! nl2br(e($colleague->feedback)) !!}
+                        </div>
+                    @endif
+                @else
+                    <div style="font-size:9px; color:#94a3b8; font-style:italic;">Nessuna scheda registrata da questo docente.</div>
+                @endif
+            </div>
+        @endforeach
+    @endif
+
 
     {{-- FOOTER --}}
     <div class="footer">

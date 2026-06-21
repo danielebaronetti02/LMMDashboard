@@ -96,7 +96,7 @@ class ChatViewer extends Component
         $this->authorizeChatAccess();
 
         if ($this->evaluationSaved) {
-            session()->flash('error', 'La valutazione della chat è già stata inserita.');
+            session()->flash('error', 'La valutazione per questa conversazione è già stata completata.');
             return;
         }
 
@@ -107,13 +107,21 @@ class ChatViewer extends Component
             'teacherFeedback' => ['required', 'string'],
         ], [
             'softSkillsScore.required' => 'Assegna un punteggio per le Soft Skills.',
+            'softSkillsScore.integer'  => 'Il voto Soft Skills deve essere un numero intero.',
+            'softSkillsScore.min'      => 'Il voto minimo consentito per le Soft Skills è 0.',
+            'softSkillsScore.max'      => 'Il voto Soft Skills non può superare 30.',
+
             'hardSkillsScore.required' => 'Assegna un punteggio per le Hard Skills.',
-            'teacherFeedback.required' => 'Scrivi una nota o feedback per questa specifica conversazione.',
+            'hardSkillsScore.integer'  => 'Il voto Hard Skills deve essere un numero intero.',
+            'hardSkillsScore.min'      => 'Il voto minimo consentito per le Hard Skills è 0.',
+            'hardSkillsScore.max'      => 'Il voto Hard Skills non può superare 30.',
+
+            'teacherFeedback.required' => 'Scrivi una nota o un feedback per questa specifica conversazione.',
         ]);
 
         $chat = ImportedChat::findOrFail($this->chatId);
 
-        $evaluation = ChatEvaluation::updateOrCreate(
+        ChatEvaluation::updateOrCreate(
             [
                 'imported_chat_id' => $chat->id,
                 'evaluated_by'     => Auth::id(),
@@ -133,7 +141,7 @@ class ChatViewer extends Component
 
         $this->evaluationSaved = $isComplete;
 
-        session()->flash('success', 'Valutazione della chat salvata in bozza con successo!');
+        session()->flash('success', 'Valutazione della conversazione registrata con successo.');
     }
 
     public function exportSelectedInteractions()
@@ -193,7 +201,7 @@ class ChatViewer extends Component
     {
         $chat = ImportedChat::with('student.uploadedDatabase')->findOrFail($this->chatId);
 
-        abort_unless($chat->student?->uploadedDatabase, 404, 'Dati della chat incompleti.');
+        abort_unless($chat->student?->uploadedDatabase, 404, 'Dati della conversazione incompleti.');
 
         $database = $chat->student->uploadedDatabase;
         $sperimentazione = \App\Models\Sperimentazione::findOrFail($database->sperimentazione_id);
@@ -204,7 +212,7 @@ class ChatViewer extends Component
         abort_unless(
             $this->isOwner || $isShared,
             403,
-            'Accesso negato: non hai il permesso di visualizzare questa chat.'
+            'Accesso negato: non hai il permesso di visualizzare questa conversazione.'
         );
     }
 
