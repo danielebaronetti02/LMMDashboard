@@ -10,7 +10,37 @@ La procedura comprende:
 * Esecuzione delle migrazioni e dei seeder.
 * Avvio del server di sviluppo.
 
----
+## ✅ Prerequisiti e versioni consigliate
+
+Prima di procedere con l’installazione e l’avvio del progetto, assicurarsi che sul computer siano presenti i seguenti strumenti.
+
+| Strumento         |      Versione consigliata/testata | Utilizzo                               |
+| ----------------- | --------------------------------: | -------------------------------------- |
+| PHP               |                             8.5.0 | Esecuzione del backend Laravel         |
+| Composer          |                2.8.12 o superiore | Gestione delle dipendenze PHP          |
+| Laravel Installer |                5.28.1 o superiore | Utilizzo dei comandi globali Laravel   |
+| Node.js           |                          24.x LTS | Compilazione del frontend tramite Vite |
+| npm               |               11.12.1 o superiore | Gestione delle dipendenze JavaScript   |
+| MySQL             | 8.x o superiore | Database principale dell’applicazione                    |
+
+Le versioni utilizzate e testate durante la configurazione dell’ambiente locale sono:
+
+```bash
+php -v
+# PHP 8.5.0
+
+composer -V
+# Composer version 2.8.12
+
+laravel -V
+# Laravel Installer 5.28.1
+
+node -v
+# v24.15.0
+
+npm -v
+# 11.12.1
+```
 
 ## 1. Installare PHP e Composer
 
@@ -41,17 +71,27 @@ Se i comandi non vengono riconosciuti, scaricare e installare la versione LTS da
 
 ## 3. Configurare il file `php.ini` (Importante per SQLite)
 
-Per permettere alla piattaforma di leggere i file `webui.db`, assicurati che le estensioni SQLite siano attive.
+Per permettere alla piattaforma di leggere i file webui.db pesanti senza andare in crash, è necessario sbloccare i limiti di memoria di PHP e attivare le estensioni SQLite.
 
-1. Cerca il file `php.ini` (installato al punto 1).
-2. Aprilo e rimuovi il punto e virgola (`;`) all'inizio di queste righe:
+1. Trova il percorso del file php.ini digitando nel terminale:
+```bash
+php --ini
+```
+2. Aprilo con un editor di testo e imposta i limiti di memoria e upload:
+```ini
+upload_max_filesize = 50M
+post_max_size = 50M 
+```
 
+3. Rimuovi il punto e virgola (;) all'inizio di queste righe per attivare i moduli:
 ```ini
 extension=pdo_mysql
 extension=pdo_sqlite
 extension=sqlite3
 extension=fileinfo
 extension=zip
+extension=openssl
+extension=gd 
 ```
 
 ## 4. Installare il Laravel Installer (Opzionale ma consigliato)
@@ -181,3 +221,7 @@ composer run dev
 **Errore: Driver SQLite non trovato (This database driver does not support...)**
 * **Causa:** Estensioni per la lettura del file `.db` non attive.
 * **Soluzione:** Controllare il passaggio 3 (modifica del `php.ini`) e riavviare il terminale/server.
+
+**Acquisizione del file webui.db bloccata o in crash (500 Internal Server Error)**
+* **Causa:** Il file supera i 2 Megabyte (limite standard di upload di PHP).
+* **Soluzione:** Aumentare i parametri upload_max_filesize e post_max_size nel file php.ini (Vedi Passaggio 3) e riavviare obbligatoriamente i servizi PHP o Laravel Herd.
