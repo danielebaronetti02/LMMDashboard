@@ -8,18 +8,13 @@ use App\Models\Sperimentazione;
 use App\Models\StudentEvaluation;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
-use Livewire\Attributes\On;
 
-class StudentGlobalEvaluator extends Component
+class StudentDossierViewer extends Component
 {
     public int $studentId;
     public int $sperimentazioneId;
-
-    public $promptScoreInput = null;
-    public $promptFeedbackInput = ''; // <--- IL CAMPO TESTUALE
-
-    public bool $showPromptBox = true;
     public bool $isOwner = false;
+    public bool $showPromptBox = true;
 
     public function mount(int $studentId): void
     {
@@ -35,54 +30,9 @@ class StudentGlobalEvaluator extends Component
             ->where('evaluated_by', Auth::id())
             ->first();
 
-        if ($eval) {
-            $this->promptScoreInput    = $eval->prompt_score;
-            $this->promptFeedbackInput = $eval->prompt_feedback ?? '';
-            $this->showPromptBox       = ($eval->prompt_score === null);
+        if ($eval && $eval->prompt_score !== null) {
+            $this->showPromptBox = false;
         }
-    }
-
-    public function confirmPromptScore(): void
-    {
-        $this->authorizeAccess();
-
-        $checkStudent = ImportedStudent::find($this->studentId);
-        if (!$checkStudent || empty($checkStudent->prompt)) {
-            // Sparato in sessione: la vista lo farà comparire esattamente sopra al bottone!
-            session()->flash('error', 'Salva prima il testo del Prompt di Sistema nel riquadro superiore.');
-            return;
-        }
-
-        $this->validate(
-            [
-                'promptScoreInput'    => ['required', 'numeric', 'min:0', 'max:30'],
-                'promptFeedbackInput' => ['nullable', 'string', 'max:1500'],
-            ],
-            [
-                'promptScoreInput.required' => 'Inserisci un voto da 0 a 30.',
-                'promptScoreInput.numeric'  => 'Il voto deve essere un numero.',
-                'promptScoreInput.min'      => 'Il voto minimo consentito è 0.',
-                'promptScoreInput.max'      => 'Il voto massimo consentito è 30.',
-                'promptFeedbackInput.max'   => 'Il giudizio non può superare i 1500 caratteri.',
-            ]
-        );
-
-        $voto = (int) $this->promptScoreInput;
-        $feedbackPulito = empty(trim($this->promptFeedbackInput)) ? null : trim($this->promptFeedbackInput);
-
-        StudentEvaluation::updateOrCreate(
-            [
-                'imported_student_id' => $this->studentId,
-                'evaluated_by'        => Auth::id(),
-            ],
-            [
-                'prompt_score'    => $voto,
-                'prompt_feedback' => $feedbackPulito, // <--- SALVATO A DB
-            ]
-        );
-
-        $this->showPromptBox = false;
-        session()->flash('success_prompt', "Valutazione del prompt ($voto/30) registrata con successo.");
     }
 
     private function authorizeAccess(): void
@@ -96,7 +46,7 @@ class StudentGlobalEvaluator extends Component
 
     public function with(): array
     {
-        $student = ImportedStudent::with(['chats', 'prompt'])->findOrFail($this->studentId);
+        $student = ImportedStudent::with('chats')->findOrFail($this->studentId);
 
         $myGlobal = StudentEvaluation::firstOrCreate([
             'imported_student_id' => $this->studentId,
@@ -140,11 +90,4 @@ class StudentGlobalEvaluator extends Component
             'colleaguesCards'     => $colleaguesCards,
         ];
     }
-    #[On('prompt-saved')]
-    #[On('promptSaved')]
-    #[On('prompt_saved')]
-   public function refreshParentData(): void
-   {
-
-   }
 }

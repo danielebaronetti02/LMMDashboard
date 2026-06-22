@@ -27,26 +27,48 @@ class StudentController extends Controller
         );
     }
 
-    // 1. PAGINA LISTA CHAT STUDENTE
-    // 1. PAGINA LISTA CHAT STUDENTE
+   // 1. PAGINA DEFAULT: LE CHAT
     public function chats(ImportedStudent $student)
     {
         $this->checkAccess($student);
 
-        // Precarichiamo anche uploadedDatabase per sapere a quale Sperimentazione appartiene!
         $student->load([
             'uploadedDatabase',
-            'prompt',
-            'chats' => function ($query) {
-                $query->orderByDesc('started_at');
-            },
+            'chats' => fn ($query) => $query->orderByDesc('started_at'),
         ]);
-
-        $sperimentazioneId = $student->uploadedDatabase->sperimentazione_id;
 
         return view('students.chats', [
             'student'           => $student,
-            'sperimentazioneId' => $sperimentazioneId, // <--- ORA LA VISTA SA CHI È!
+            'sperimentazioneId' => $student->uploadedDatabase->sperimentazione_id,
+            'activeTab'         => 'chats',
+        ]);
+    }
+
+    // 2. PAGINA PROMPT: TESTO + VOTAZIONE (Sposati per l'occhio)
+    public function prompt(ImportedStudent $student)
+    {
+        $this->checkAccess($student);
+
+        $student->load(['uploadedDatabase', 'prompt']);
+
+        return view('students.prompt', [
+            'student'           => $student,
+            'sperimentazioneId' => $student->uploadedDatabase->sperimentazione_id,
+            'activeTab'         => 'prompt',
+        ]);
+    }
+
+    // 3. PAGINA DOSSIER: RIASSUNTO GENERALE + COMMISSIONE
+    public function dossier(ImportedStudent $student)
+    {
+        $this->checkAccess($student);
+
+        $student->load(['uploadedDatabase']);
+
+        return view('students.dossier', [
+            'student'           => $student,
+            'sperimentazioneId' => $student->uploadedDatabase->sperimentazione_id,
+            'activeTab'         => 'dossier',
         ]);
     }
 

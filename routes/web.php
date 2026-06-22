@@ -35,23 +35,24 @@ Route::middleware(['auth', 'verified'])->group(function () {
 // 4. ROTTE PRIVATE OPERATIVE
 Route::middleware(['auth', 'verified', 'approved'])->group(function () {
 
-    // Nuova Dashboard Sperimentazioni (Lista principale)
+    // Dashboard e Sperimentazioni
     Route::get('/dashboard', [SperimentazioneController::class, 'index'])->name('dashboard');
     Route::post('/sperimentazioni', [SperimentazioneController::class, 'store'])->name('sperimentazioni.store');
     Route::delete('/sperimentazioni/{sperimentazione}', [SperimentazioneController::class, 'destroy'])->name('sperimentazioni.destroy');
-
-    // Dettaglio singola sperimentazione (Usa giustamente il tuo DashboardController!)
     Route::get('/sperimentazioni/{sperimentazione}', [DashboardController::class, 'show'])->name('sperimentazioni.show');
 
-    // Chat e Studenti
+    // ================= I 3 TAB DELLO STUDENTE =================
     Route::get('/students/{student}/chats', [StudentController::class, 'chats'])->name('students.chats');
+    Route::get('/students/{student}/prompt', [StudentController::class, 'prompt'])->name('students.prompt');
+    Route::get('/students/{student}/dossier', [StudentController::class, 'dossier'])->name('students.dossier');
 
-    // ---> LA NUOVA ROTTA DEL PDF GLOBALE (Aggiunta qui) <---
+    // Stampa PDF Globale Studente
     Route::get('/students/{student}/evaluation-pdf', [StudentController::class, 'downloadGlobalEvaluationPdf'])->name('students.evaluation-pdf');
 
+    // Dettaglio singola Chat e relativo PDF
     Route::get('/chats/{chat}', [ChatController::class, 'show'])->name('chats.show');
     Route::get('/chats/{chat}/evaluation-pdf', [ChatController::class, 'downloadEvaluationPdf'])->name('chats.evaluation-pdf');
-});
 
+});
 
 require __DIR__.'/settings.php';
