@@ -66,55 +66,55 @@
             <div class="grid grid-cols-1 gap-5 lg:grid-cols-3 items-stretch">
 
                 {{-- ISOLA 1: IL VOTO NUMERICO (1 colonna su 3) --}}
-<label for="prompt_voto_input" class="group flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:border-indigo-400 hover:shadow-md dark:border-slate-700 dark:bg-slate-800/90 cursor-pointer">
+                <label for="prompt_voto_input" class="group flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:border-indigo-400 hover:shadow-md dark:border-slate-700 dark:bg-slate-800/90 cursor-pointer">
 
-    <div>
-        <span class="block text-[11px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">
-            Punteggio
-        </span>
+                    <div>
+                        <span class="block text-[11px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                            Punteggio
+                        </span>
 
-        {{-- SCRITTA VOTO + INFOPOINT --}}
-        <div class="mt-1.5 flex items-center gap-2">
-            <span class="text-lg font-black leading-tight text-slate-800 transition group-hover:text-indigo-600 dark:text-slate-100 dark:group-hover:text-indigo-400">
-                Voto Prompt
-            </span>
+                        {{-- SCRITTA VOTO + INFOPOINT --}}
+                        <div class="mt-1.5 flex items-center gap-2">
+                            <span class="text-lg font-black leading-tight text-slate-800 transition group-hover:text-indigo-600 dark:text-slate-100 dark:group-hover:text-indigo-400">
+                                Voto Prompt
+                            </span>
 
-            <span class="rounded-full border border-indigo-100 bg-indigo-50 px-2 py-0.5 text-xs font-black text-indigo-600 dark:border-indigo-900/50 dark:bg-indigo-950/40 dark:text-indigo-300">
-                0-30
-            </span>
+                            <span class="rounded-full border border-indigo-100 bg-indigo-50 px-2 py-0.5 text-xs font-black text-indigo-600 dark:border-indigo-900/50 dark:bg-indigo-950/40 dark:text-indigo-300">
+                                0-30
+                            </span>
 
-            <div class="group/tip relative inline-flex items-center">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 cursor-help text-slate-400 transition hover:text-indigo-600 dark:text-slate-500" viewBox="0 0 20 20" fill="currentColor">
-                    <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
-                </svg>
+                            <div class="group/tip relative inline-flex items-center">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 cursor-help text-slate-400 transition hover:text-indigo-600 dark:text-slate-500" viewBox="0 0 20 20" fill="currentColor">
+                                    <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
+                                </svg>
 
-                <div class="pointer-events-none absolute bottom-full left-0 z-50 mb-2 hidden w-72 rounded-2xl border border-slate-800 bg-slate-900 p-3.5 text-left text-xs font-normal normal-case leading-relaxed text-slate-100 shadow-2xl group-hover/tip:block dark:border-slate-200 dark:bg-slate-100 dark:text-slate-900 sm:left-1/2 sm:-translate-x-1/2">
-                    Valuta la qualità del prompt finale prodotto dallo studente, misurando completezza, struttura, chiarezza e correttezza nella sintesi dei requisiti raccolti senza ambiguità, nonché la sua efficacia nel guidare un LLM verso la generazione del componente software desiderato.
-                </div>
-            </div>
-        </div>
-    </div>
+                                <div class="pointer-events-none absolute bottom-full left-0 z-50 mb-2 hidden w-72 rounded-2xl border border-slate-800 bg-slate-900 p-3.5 text-left text-xs font-normal normal-case leading-relaxed text-slate-100 shadow-2xl group-hover/tip:block dark:border-slate-200 dark:bg-slate-100 dark:text-slate-900 sm:left-1/2 sm:-translate-x-1/2">
+                                    Valuta la qualità del prompt finale prodotto dallo studente, misurando completezza, struttura, chiarezza e correttezza nella sintesi dei requisiti raccolti senza ambiguità, nonché la sua efficacia nel guidare un LLM verso la generazione del componente software desiderato.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
 
-    {{-- BOX NUMERO PIÙ PICCOLO --}}
-    <div class="my-3 flex items-center justify-center gap-1 rounded-2xl border border-slate-100 bg-slate-50 py-2.5 dark:border-slate-800/80 dark:bg-slate-900/60">
-        <input id="prompt_voto_input"
-               type="number"
-               wire:model="promptScoreInput"
-               min="0"
-               max="30"
-               placeholder="-"
-               @disabled(!$hasPrompt)
-               class="w-14 border-0 bg-transparent p-0 text-center text-3xl font-black text-indigo-600 focus:ring-0 disabled:opacity-30 dark:text-indigo-400">
+                    {{-- BOX NUMERO --}}
+                    <div class="my-3 flex items-center justify-center gap-1 rounded-2xl border border-slate-100 bg-slate-50 py-2.5 dark:border-slate-800/80 dark:bg-slate-900/60">
+                        <input id="prompt_voto_input"
+                               type="number"
+                               wire:model="promptScoreInput"
+                               min="0"
+                               max="30"
+                               placeholder="-"
+                               @disabled(!$hasPrompt)
+                               class="w-14 border-0 bg-transparent p-0 text-center text-3xl font-black text-indigo-600 focus:ring-0 disabled:opacity-30 dark:text-indigo-400">
 
-        <span class="text-base font-black text-slate-300 dark:text-slate-600">
-            /30
-        </span>
-    </div>
+                        <span class="text-base font-black text-slate-300 dark:text-slate-600">
+                            /30
+                        </span>
+                    </div>
 
-    <span class="block text-center text-[10px] text-slate-400 dark:text-slate-500">
-        {{ !$hasPrompt ? '🔒 Richiede salvataggio' : 'Formato intero' }}
-    </span>
-</label>
+                    <span class="block text-center text-[10px] text-slate-400 dark:text-slate-500">
+                        {{ !$hasPrompt ? '🔒 Richiede salvataggio' : 'Formato intero' }}
+                    </span>
+                </label>
 
 
                 {{-- ISOLA 2: IL GIUDIZIO TESTUALE (2 colonne su 3) --}}
@@ -218,27 +218,39 @@
             </div>
         </div>
 
+        {{-- ================= FEEDBACK GENERALE AGGREGATO (Grafica allineata ai colleghi) ================= --}}
         @php
             $globalFeedback = trim((string) ($myGlobal->global_combined_feedback ?? ''));
             $globalFeedback = preg_replace('/^[\t ]+/m', '', $globalFeedback);
         @endphp
 
-        <div class="rounded-2xl border border-slate-200 bg-slate-50/80 p-5 dark:border-slate-700 dark:bg-slate-900/40">
-            <div class="mb-4 flex items-start justify-between gap-4 border-b border-slate-200 pb-3 dark:border-slate-700">
-                <div>
-                    <h3 class="flex items-center gap-2 text-base font-black text-slate-900 dark:text-white"><span class="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">💬</span> Feedback Generale Aggregato</h3>
-                    <p class="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">Sintesi complessiva delle valutazioni raccolte dalle conversazioni dello studente.</p>
+        @if($globalFeedback !== '')
+            <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 shadow-inner dark:border-slate-700/80 dark:bg-slate-900/50">
+                <div class="mb-3.5 flex items-center gap-2.5 border-b border-slate-200/70 pb-3 dark:border-slate-800">
+                    <span class="flex h-7 w-7 items-center justify-center rounded-xl bg-blue-100 text-xs text-blue-700 dark:bg-blue-950 dark:text-blue-300">💬</span>
+                    <div>
+                        <h3 class="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">Feedback Generale Aggregato</h3>
+                        <span class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">Sintesi complessiva delle valutazioni raccolte dalle conversazioni dello studente.</span>
+                    </div>
+                </div>
+
+                <div class="max-h-72 overflow-y-auto space-y-3 divide-y divide-slate-200 pr-2 text-sm leading-relaxed text-slate-700 dark:divide-slate-800 dark:text-slate-200">
+                    @foreach(explode('---', $globalFeedback) as $riga)
+                        @if(trim($riga) !== '')
+                            <p class="pt-3 first:pt-0">
+                                {!! nl2br(preg_replace('/\*\*(.*?)\*\*/', '<strong class="font-bold text-slate-950 dark:text-white">$1</strong>', preg_replace('/\[(.*?)\]/', '<strong class="font-bold text-slate-950 dark:text-white">[$1]</strong>', e(trim($riga))))) !!}
+                            </p>
+                        @endif
+                    @endforeach
                 </div>
             </div>
-
-            @if($globalFeedback !== '')
-                <div class="max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-white p-5 text-sm leading-7 text-slate-700 shadow-inner dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-200">
-                    <div class="whitespace-pre-line break-words">{!! nl2br(e($globalFeedback)) !!}</div>
-                </div>
-            @else
-                <div class="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center dark:border-slate-700 dark:bg-slate-950/40"><div class="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800">✍️</div><p class="text-sm font-bold text-slate-500 dark:text-slate-400">Nessun feedback generale disponibile.</p><p class="mt-1 text-xs text-slate-400 dark:text-slate-500">Valuta le singole conversazioni per comporre automaticamente l'estratto qui.</p></div>
-            @endif
-        </div>
+        @else
+            <div class="rounded-2xl border border-dashed border-slate-300 bg-slate-50/50 p-8 text-center dark:border-slate-700 dark:bg-slate-900/40">
+                <div class="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-white text-xl text-slate-300 shadow-sm dark:bg-slate-800 dark:text-slate-600">✍️</div>
+                <p class="text-xs font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">Nessun feedback generale disponibile</p>
+                <p class="mt-0.5 text-xs text-slate-400 dark:text-slate-600">Valuta le singole conversazioni per comporre automaticamente l'estratto qui.</p>
+            </div>
+        @endif
 
         <div class="pt-4 border-t border-slate-100 dark:border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-4">
             <div class="text-center sm:text-left">
@@ -271,7 +283,7 @@
                 @foreach($colleaguesCards as $card)
                     <div class="rounded-xl border border-slate-100 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900/40 shadow-sm space-y-3">
                         <div class="flex items-center justify-between border-b border-slate-200/60 pb-2 dark:border-slate-700">
-                            <span class="font-bold text-sm text-indigo-600 dark:text-indigo-400">👨‍🏫 Prof. {{ $card['teacher_name'] }}</span>
+                            <span class="font-bold text-sm text-indigo-600 dark:text-indigo-400">Docente {{ $card['teacher_name'] }}</span>
                             @if(!$card['has_started'])
                                 <span class="text-[10px] bg-slate-200 text-slate-700 font-bold px-2 py-0.5 rounded-full uppercase dark:bg-slate-800 dark:text-slate-400">Non Iniziato ⚪</span>
                             @else
