@@ -80,7 +80,7 @@ class StudentPromptEvaluator extends Component
         );
 
         $this->showPromptBox = false;
-        session()->flash('success_prompt', "Valutazione del prompt ($voto/30) registrata con successo.");
+        session()->flash('success_prompt', "Valutazione del prompt ($voto/30) registrata con successo.Puoi visualizzarla in <strong class='font-bold text-slate-900 dark:text-white'>Valutazioni Generali</strong>.");
     }
 
     private function authorizeAccess(): void

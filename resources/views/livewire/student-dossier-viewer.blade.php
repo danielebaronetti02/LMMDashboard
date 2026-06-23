@@ -40,7 +40,7 @@
 
                 @if(!empty($myGlobal->prompt_feedback))
                     <div class="mt-3 pt-2.5 border-t border-indigo-200/60 dark:border-indigo-900/40 text-left">
-                        <span class="block text-[9px] font-bold uppercase tracking-wider text-indigo-400 mb-0.5">Giudizio:</span>
+                        <span class="block text-[9px] font-bold uppercase tracking-wider text-indigo-400 mb-0.5">Feedback sul prompt:</span>
                         <p class="text-xs italic text-indigo-950 dark:text-indigo-200 leading-snug">“{{ $myGlobal->prompt_feedback }}”</p>
                     </div>
                 @endif
@@ -142,7 +142,7 @@
 
                         @if(!empty(trim($card['prompt_feedback'] ?? '')))
                             <div class="mt-2 rounded-xl border border-indigo-100 bg-indigo-50/50 p-3 text-left text-xs dark:border-indigo-900/30 dark:bg-indigo-950/20">
-                                <span class="mb-0.5 block text-[10px] font-black uppercase text-indigo-600 dark:text-indigo-400">Nota al Prompt:</span>
+                                <span class="mb-0.5 block text-[10px] font-black uppercase text-indigo-600 dark:text-indigo-400">Feedback sul prompt:</span>
                                 <span class="italic text-slate-700 dark:text-slate-200">“{{ $card['prompt_feedback'] }}”</span>
                             </div>
                         @endif

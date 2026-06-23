@@ -12,9 +12,35 @@
     $hasPrompt = ($promptText !== '');
 @endphp
 
+    {{-- TOAST NOTIFICATION TEMPORANEA (Stripe Style - Scompare dopo 5.5s) --}}
     @if (session()->has('success_prompt'))
-        <div class="rounded-xl bg-indigo-50 p-4 text-sm font-bold text-indigo-800 border border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 shadow-sm">
-            ✓ {{ session('success_prompt') }}
+        <div x-data="{ show: true }"
+             x-init="setTimeout(() => show = false, 5500)"
+             x-show="show"
+             x-transition:enter="transition ease-out duration-300"
+             x-transition:enter-start="opacity-0 translate-y-4 scale-95"
+             x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+             x-transition:leave="transition ease-in duration-200"
+             x-transition:leave-start="opacity-100 scale-100"
+             x-transition:leave-end="opacity-0 scale-95"
+             class="fixed bottom-6 right-6 z-50 flex max-w-sm items-start gap-3 rounded-2xl border border-emerald-200 bg-white p-4 shadow-2xl dark:border-emerald-900/50 dark:bg-slate-900">
+
+            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 font-black text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">
+                ✓
+            </div>
+
+            <div class="flex-1 pt-0.5">
+                <p class="text-[11px] font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+                    Valutazione Acquisita
+                </p>
+                <p class="mt-0.5 text-xs font-medium leading-relaxed text-slate-600 dark:text-slate-300">
+                    {!! session('success_prompt') !!}
+                </p>
+            </div>
+
+            <button @click="show = false" class="cursor-pointer pt-0.5 text-slate-400 transition hover:text-slate-600 dark:hover:text-slate-200">
+                ✕
+            </button>
         </div>
     @endif
 
@@ -22,9 +48,7 @@
     <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800 space-y-4">
         <div class="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-700">
             <h2 class="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-indigo-500" viewBox="0 0 20 20" fill="currentColor">
-                    <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
-                </svg>
+
                 Prompt di Sistema dello Studente
             </h2>
             <span class="text-xs font-semibold uppercase tracking-wider {{ !$hasPrompt ? 'text-slate-400 dark:text-slate-500' : 'text-emerald-600 dark:text-emerald-400 font-extrabold' }}">
@@ -70,7 +94,7 @@
                             <div class="group/tip relative inline-flex items-center">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 cursor-help text-slate-400 transition hover:text-indigo-600 dark:text-slate-500" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" /></svg>
                                 <div class="pointer-events-none absolute bottom-full left-0 z-50 mb-2 hidden w-72 rounded-2xl border border-slate-800 bg-slate-900 p-3.5 text-left text-xs font-normal normal-case leading-relaxed text-slate-100 shadow-2xl group-hover/tip:block dark:border-slate-200 dark:bg-slate-100 dark:text-slate-900 sm:left-1/2 sm:-translate-x-1/2">
-                                    Valuta la qualità del prompt finale prodotto dallo studente, misurando completezza, struttura, chiarezza e correttezza...
+                                    Valuta la qualità del prompt finale prodotto dallo studente, misurando completezza, struttura, chiarezza e correttezza nella sintesi dei requisiti raccolti senza ambiguità, nonché la sua efficacia nel guidare un LLM verso la generazione del componente software desiderato.
                                 </div>
                             </div>
                         </div>
@@ -86,7 +110,7 @@
 
                 <div class="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800/90 lg:col-span-2">
                     <div class="flex items-center justify-between mb-2">
-                        <label for="prompt_feedback_input" class="text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer hover:text-indigo-600 transition">Giudizio e note sulla stesura del prompt:</label>
+                        <label for="prompt_feedback_input" class="text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer hover:text-indigo-600 transition">Feedback sul prompt:</label>
                         <span class="rounded-md bg-slate-100 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-slate-500 dark:bg-slate-800 dark:text-slate-400">Opzionale</span>
                     </div>
                     <textarea id="prompt_feedback_input" wire:model="promptFeedbackInput" rows="4" @disabled(!$hasPrompt) placeholder="Es: Il prompt risulta estremamente solido, definisce con precisione il contesto..." class="w-full flex-grow resize-none rounded-2xl border border-slate-200 bg-slate-50/50 p-3.5 text-xs leading-relaxed text-slate-900 placeholder:text-slate-400 shadow-inner focus:border-indigo-500 focus:bg-white focus:ring-indigo-500 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-100 dark:placeholder:text-slate-500"></textarea>
